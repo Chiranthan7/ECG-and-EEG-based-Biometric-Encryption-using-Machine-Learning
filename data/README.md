@@ -6,7 +6,9 @@ This project uses a 5-subject multimodal physiological dataset combining ECG (El
 
 The ECG signals were sourced and processed using the [PhysioNet WFDB toolkit](https://physionet.org/about/software/) (Moody, Mark, and Goldberger, 2001). The EEG features used here are realistic synthetic features generated to align per-beat with the ECG records, prepared specifically for this prototype.
 
-The full dataset zip (`ECG_EEG_DATASET.zip`) is available in the project directory of the original Google Drive workspace. For reproduction, place the extracted folder at the path referenced by `BASE_DIR` in the notebook.
+The dataset is included in the repository root as `ECG EEG DATASET.zip`. `python -m biometric.evaluate` and `python app.py` extract it to `data/extracted/` automatically; for the Colab notebook, extract it to Google Drive and point `BASE_DIR` at the folder.
+
+The ECG record format (`rec_1`/`rec_2`, lead I at 500 Hz, 20 s, age/sex header comments) matches the PhysioNet ECG-ID Database (T. S. Lugovaya, 2005). If that is the source, cite it and PhysioNet (Goldberger et al., 2000) when reusing the data.
 
 ## Dataset Statistics
 
@@ -26,7 +28,7 @@ The full dataset zip (`ECG_EEG_DATASET.zip`) is available in the project directo
 After extracting the dataset zip, the folder layout should look like:
 
 ```
-ECG_EEG_DATASET/
+ECG EEG DATASET/
 ├── Person_01/
 │   ├── rec_1.dat
 │   ├── rec_1.hea
@@ -51,7 +53,7 @@ ECG_EEG_DATASET/
     └── ...
 ```
 
-The notebook expects `BASE_DIR` to point to the `ECG_EEG_DATASET/` root.
+The notebook expects `BASE_DIR` to point to the `ECG EEG DATASET/` root.
 
 ## File Formats
 

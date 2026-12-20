@@ -1,0 +1,108 @@
+{
+  "dataset": {
+    "persons": 5,
+    "beats_per_person": {
+      "1": 40,
+      "2": 40,
+      "3": 40,
+      "4": 40,
+      "5": 40
+    }
+  },
+  "random_beat_split": {
+    "fused": {
+      "beat_accuracy": 1.0,
+      "n_train": 140,
+      "n_test": 60
+    },
+    "ecg_only": {
+      "beat_accuracy": 1.0,
+      "n_train": 140,
+      "n_test": 60
+    },
+    "eeg_only": {
+      "beat_accuracy": 0.9667,
+      "n_train": 140,
+      "n_test": 60
+    },
+    "fused_no_rr": {
+      "beat_accuracy": 1.0,
+      "n_train": 140,
+      "n_test": 60
+    }
+  },
+  "cross_record": {
+    "fused": {
+      "beat_accuracy": 0.96,
+      "n_test_beats": 200,
+      "folds": [
+        {
+          "train": "rec_1",
+          "test": "rec_2",
+          "beat_accuracy": 0.92
+        },
+        {
+          "train": "rec_2",
+          "test": "rec_1",
+          "beat_accuracy": 1.0
+        }
+      ],
+      "genuine_sessions_accepted": "6/10",
+      "impostor_sessions_accepted": "0/40"
+    },
+    "ecg_only": {
+      "beat_accuracy": 0.79,
+      "n_test_beats": 200,
+      "folds": [
+        {
+          "train": "rec_1",
+          "test": "rec_2",
+          "beat_accuracy": 0.67
+        },
+        {
+          "train": "rec_2",
+          "test": "rec_1",
+          "beat_accuracy": 0.91
+        }
+      ],
+      "genuine_sessions_accepted": "4/10",
+      "impostor_sessions_accepted": "0/40"
+    },
+    "eeg_only": {
+      "beat_accuracy": 0.985,
+      "n_test_beats": 200,
+      "folds": [
+        {
+          "train": "rec_1",
+          "test": "rec_2",
+          "beat_accuracy": 0.97
+        },
+        {
+          "train": "rec_2",
+          "test": "rec_1",
+          "beat_accuracy": 1.0
+        }
+      ],
+      "genuine_sessions_accepted": "3/10",
+      "impostor_sessions_accepted": "0/40"
+    },
+    "fused_no_rr": {
+      "beat_accuracy": 0.96,
+      "n_test_beats": 200,
+      "folds": [
+        {
+          "train": "rec_1",
+          "test": "rec_2",
+          "beat_accuracy": 0.93
+        },
+        {
+          "train": "rec_2",
+          "test": "rec_1",
+          "beat_accuracy": 0.99
+        }
+      ],
+      "genuine_sessions_accepted": "6/10",
+      "impostor_sessions_accepted": "0/40"
+    }
+  }
+}

@@ -1,12 +1,15 @@
 # ECG + EEG Based Biometric Cryptography Using Machine Learning
 
-> Multimodal biometric authentication and AES-256 cryptography using ECG + EEG signals with feature-level fusion and a Random Forest classifier. Final-year capstone project, BMSCE.
+> Multimodal biometric authentication and AES-256 cryptography using ECG + EEG features with feature-level fusion and a Random Forest classifier. Final-year capstone project, BMSCE.
+
+> **Data note.** The ECG signals are real recordings (PhysioNet WFDB format, 5 persons, 2 recordings each). The 38 EEG features per beat are **synthetic**, generated for this prototype (see [`data/README.md`](data/README.md)). Results involving EEG therefore show that the fusion pipeline works, not that EEG improves identification.
 
 ![Python](https://img.shields.io/badge/Python-3.10+-blue.svg)
 ![scikit--learn](https://img.shields.io/badge/scikit--learn-1.3+-orange.svg)
 ![Gradio](https://img.shields.io/badge/Gradio-4.0+-yellow.svg)
 ![License](https://img.shields.io/badge/License-MIT-green.svg)
 ![Status](https://img.shields.io/badge/Status-Prototype-success.svg)
+[![tests](https://github.com/Chiranthan7/ECG-and-EEG-based-Biometric-Encryption-using-Machine-Learning/actions/workflows/tests.yml/badge.svg)](https://github.com/Chiranthan7/ECG-and-EEG-based-Biometric-Encryption-using-Machine-Learning/actions/workflows/tests.yml)
 
 ---
 
@@ -123,6 +126,24 @@ When an imposter attempted authentication (claimed ID 2, biometric data from Per
 
 > **Important caveat on the 100% figure.** This result is on a small (5-subject), within-session dataset and should be interpreted as a proof-of-concept of the multimodal fusion + cryptography pipeline, *not* a generalizable accuracy claim. See [Limitations](#limitations).
 
+### Held-out evaluation (cross-recording)
+
+The random 70/30 split above puts neighbouring beats of the *same* recording into both training and test sets, and the original Gradio demo authenticates with recordings the model was trained on. To measure something closer to real use, `python -m biometric.evaluate` also trains on one ECG recording per person and tests on the other (both directions; RR-interval features computed per recording). Each held-out recording is presented once with the true identity claimed (genuine) and once for each other identity (impostor), using the notebook's acceptance rule (≥ 60 % majority vote **and** ≥ 0.70 mean confidence).
+
+| Feature set | Random beat split (original protocol) | Cross-recording beat accuracy | Genuine sessions accepted | Impostor sessions accepted |
+| --- | --- | --- | --- | --- |
+| ECG + EEG (fused) | 100 % | 96.0 % | 6 / 10 | 0 / 40 |
+| ECG only (real signals) | 100 % | 79.0 % | 4 / 10 | 0 / 40 |
+| EEG only (synthetic features) | 96.7 % | 98.5 % | 3 / 10 | 0 / 40 |
+| Fused without RR (Poincaré) features | 100 % | 96.0 % | 6 / 10 | 0 / 40 |
+
+What this shows:
+- **No impostor session was accepted**, but **4 of 10 genuine held-out sessions were rejected** (false rejection rate 40 % at the current thresholds). In every fused genuine session the majority vote picked the correct person; the rejections come from the 0.70 mean-confidence threshold, which was set on data the model had already seen (confidence ≈ 0.94 there, 0.38–0.91 on held-out recordings).
+- On real ECG alone, beat-level accuracy drops from 100 % to 79 % once test beats come from a different recording.
+- The synthetic EEG features are almost perfectly separable on their own, so they dominate the fused result.
+
+With 5 persons and 10 held-out sessions these are small-sample counts, not rates to generalise. Full numbers: [`results/evaluation.json`](results/evaluation.json).
+
 ---
 
 ## Demo
@@ -147,9 +168,18 @@ ECG-EEG-Biometric-Cryptography/
 ├── README.md
 ├── LICENSE
 ├── requirements.txt
-├── ecg_eeg_biometric_pipeline.ipynb   # Main notebook — full pipeline + Gradio
+├── ECG EEG DATASET.zip                # 5-person dataset (ECG WFDB records + synthetic EEG features)
+├── ecg_eeg_biometric_pipeline.ipynb   # Original Colab notebook — full pipeline + Gradio
+├── app.py                             # Gradio demo (runs locally, no Colab needed)
+├── biometric/                         # Python package with the notebook's pipeline
+│   ├── features.py                    # time, frequency, wavelet and non-linear ECG features
+│   ├── data.py                        # WFDB/EEG loading, beat segmentation, dataset zip handling
+│   ├── model.py                       # Random Forest, majority-vote decision, key vault
+│   ├── crypto.py                      # template → SHA-256 key, AES-256-CBC
+│   └── evaluate.py                    # random-split and cross-recording evaluation
+├── tests/                             # pytest suite (unit + end-to-end on the bundled dataset)
+├── results/evaluation.json            # output of python -m biometric.evaluate
 ├── docs/
-│   ├── project_report.pdf             # Full academic report
 │   ├── architecture.png
 │   ├── activity_diagram.png
 │   ├── use_case_diagram.png
@@ -178,35 +208,38 @@ ECG-EEG-Biometric-Cryptography/
 
 ## How to Run
 
-**1. Clone the repository**
+**1. Clone and install** (tested with Python 3.13)
 
 ```bash
 git clone https://github.com/Chiranthan7/ECG-and-EEG-based-Biometric-Encryption-using-Machine-Learning.git
 cd ECG-and-EEG-based-Biometric-Encryption-using-Machine-Learning
-```
-
-**2. Install dependencies**
-
-```bash
+python -m venv .venv && source .venv/bin/activate      # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 ```
 
-**3. Prepare the dataset**
+**2. Evaluate** (extracts the bundled `ECG EEG DATASET.zip` to `data/extracted/` on first run, about 30 s)
 
-The dataset zip in this repository contains 5 subjects' ECG (WFDB format) and EEG (CSV) files. Extract it to a local directory and update the `BASE_DIR` constant in the notebook to point at it. See [`data/README.md`](data/README.md) for the expected folder layout.
+```bash
+python -m biometric.evaluate          # prints the results table and writes results/evaluation.json
+```
 
-**4. Run the notebook**
+**3. Run the demo app**
 
-Open `ecg_eeg_biometric_pipeline.ipynb` in Jupyter or Google Colab and execute cells sequentially. The final cell launches the Gradio interface; click the local URL to interact.
+```bash
+python app.py                         # open http://127.0.0.1:7860
+```
 
-**5. Authenticate**
+Enter a claimed person ID (1–5) and upload a ZIP containing that person's ECG WFDB files (`rec_1.*`, `rec_2.*`) and EEG CSV, for example a ZIP of `data/extracted/ECG EEG DATASET/Person_02/`. The app enrols all five persons from the dataset at start-up, as the notebook did, so uploading a person's own folder authenticates with recordings the model has seen. The held-out evaluation above measures the unseen case.
 
-In the Gradio UI:
-- Enter a claimed person ID (1–5)
-- Upload a ZIP containing that person's ECG WFDB files (e.g., `rec_1.*`, `rec_2.*`) and EEG CSV (e.g., `EEG_person_2_realistic.csv`)
-- Click **Authenticate** to see the result and (on success) the decrypted message
+**4. Run the tests**
 
----
+```bash
+pytest -q tests
+```
+
+Unit tests cover feature extraction, key derivation, encryption round trip and the accept/reject rule; end-to-end tests load the bundled dataset, reproduce the original 100 % random-split result, check that no impostor session is accepted across recordings, and authenticate an uploaded ZIP through the demo app's code. GitHub Actions runs them on every push.
+
+**Original notebook.** `ecg_eeg_biometric_pipeline.ipynb` is the original Google Colab notebook (reads the dataset from Google Drive via `BASE_DIR`). The `biometric/` package contains the same feature, model and crypto code, so the pipeline runs locally without Colab.
 
 ## Limitations
 
@@ -216,6 +249,8 @@ The authors believe transparent disclosure of limitations is essential, especial
 - **Within-session evaluation only.** Train and test beats come from the same recording session. Cross-session and cross-day evaluation — where physiological state drift is real — would be a stronger test. This is standard in the biometrics literature.
 - **Identification metrics rather than verification metrics.** Accuracy is reported here; production biometric systems are characterized by False Accept Rate (FAR), False Rejection Rate (FRR), and Equal Error Rate (EER) over ROC/DET curves. These are appropriate next-step metrics.
 - **The cryptographic scheme uses a stored reference template.** Truly noise-tolerant biometric key generation requires *fuzzy extractors* (Dodis et al.), *fuzzy commitments*, or *secure sketches*, which can regenerate the exact key from a noisy live measurement without storing the template. The current system stores the per-user mean template, which works as a prototype but is not a true biometric cryptosystem in the cryptographic sense.
+- **Acceptance threshold not calibrated on unseen data.** The 0.70 confidence threshold rejects 4 of 10 genuine held-out sessions (see the held-out evaluation). Thresholds should be chosen on held-out recordings and reported as FAR/FRR.
+- **Synthetic EEG.** The EEG part of the template is synthetic, so the system has not been tested with real EEG.
 - **AES-CBC is unauthenticated.** A production system would use AES-GCM or AES-CBC + HMAC to defend against ciphertext tampering.
 - **No presentation attack detection (PAD).** While ECG/EEG are harder to spoof than fingerprints, a defensive deployment would include explicit liveness checks (e.g., heart-rate variability sanity, signal quality indices).
 - **Cancelability.** Biometric templates cannot be reset if compromised. Future work should integrate cancelable-biometric techniques such as random projection, BioHashing, or salting within a fuzzy extractor framework so a leaked template can be revoked and reissued.
