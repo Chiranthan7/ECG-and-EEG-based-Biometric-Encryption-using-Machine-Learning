@@ -57,13 +57,13 @@ This project builds the full chain for a small group of people:
 
 ## System architecture
 
-![System Architecture](docs/architecture.png)
+![System Architecture](docs/system_architecture.png)
 
 ### Authentication flow
 
-![Activity Diagram](docs/activity_diagram.png)
+![Activity Diagram](docs/authentication_activity_flow.png)
 
-![Use case diagram](docs/use_case_diagram.png)
+![Use case diagram](docs/use_case.png)
 
 ---
 
@@ -117,7 +117,7 @@ All numbers come from [`docs/results.json`](docs/results.json), written by the n
 | EEG only (synthetic) | 38 | 119 | 98.3% | 2 |
 | Fused ECG + EEG | 88 | 119 | 100% | 0 |
 
-![Confusion matrices](docs/confusion_matrix.png)
+![Confusion matrices](docs/identification_confusion_matrices.png)
 
 ### Verification (authentication), Random Forest, 5 beats per attempt
 
@@ -152,9 +152,9 @@ A Gradio app asks for a claimed person ID and a **probe ZIP**. The notebook writ
 
 | Genuine: Person 2's probe, claims ID 2 | Impostor: Person 3's probe, claims ID 2 |
 |---|---|
-| ![Success](screenshots/auth_success.png) | ![Failure](screenshots/auth_failed.png) |
+| ![Success](screenshots/demo_unlock_genuine.png) | ![Failure](screenshots/demo_locked_impostor.png) |
 
-![Gradio interface](screenshots/gradio_interface.png)
+![Gradio interface](screenshots/demo_interface.png)
 
 On the five held-out sessions, all 20 impostor combinations stay locked, and four of the five genuine sessions unlock. Person 1's genuine session scores 0.47 against τ ≈ 0.48 and stays locked: a false reject, shown in the notebook rather than hidden.
 
@@ -189,10 +189,10 @@ The first version of this repository reported **100% test accuracy**. Re-checkin
 │   └── Person_0X_probe.zip            # held-out probes for the demo (rec_2 + EEG rows 21–40)
 ├── docs/
 │   ├── results.json                   # every number quoted in this README
-│   ├── confusion_matrix.png
+│   ├── identification_confusion_matrices.png
 │   ├── verification_results.png
 │   ├── ecg_rpeak_detection.png
-│   ├── architecture.png, activity_diagram.png, use_case_diagram.png
+│   ├── system_architecture.png, authentication_activity_flow.png, use_case.png
 │   └── make_diagrams.py               # regenerates the three diagrams
 ├── screenshots/                       # Gradio demo screenshots
 ├── LICENSE
