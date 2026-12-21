@@ -14,6 +14,7 @@
 
 > ### Read this first: what the data is and what the numbers mean
 >
+> * **The dataset is a merged (chimeric) multimodal dataset.** ECG recordings and per-person EEG data were combined into one record per person and joined by a common **`person_id`**, which appears on both sides (ECG via `subjects.csv`, EEG via the `person_label` column). The two signals were not recorded together from the same session.
 > * **The EEG part of the dataset is synthetic.** Each person has 40 rows of 38 generated EEG features (band powers, alpha peak, symmetry indices). They are not computed from recorded brain signals and are not time-aligned with the ECG. Results that include EEG mainly show that the generator gave each person different average values; they are **not** evidence that real EEG works this well.
 > * **The ECG recordings appear to be real.** Their format and headers (500 Hz, 20 s, `ECG I` / `ECG I filtered`, age, sex, recording date) match the public PhysioNet **ECG-ID** database. See [`data/README.md`](data/README.md).
 > * **Scale:** 5 people, 2 same-day ECG recordings each. Every result here is a proof of concept, not a population-level claim.
@@ -49,7 +50,7 @@ Passwords and tokens can be stolen; fingerprints and faces can be copied from th
 
 This project builds the full chain for a small group of people:
 
-1. **Data:** combined ECG + EEG data of a few people.
+1. **Data:** a merged ECG + EEG dataset of a few people, where each person's ECG recordings and EEG data are linked by a common person ID.
 2. **Processing:** clean the ECG, find every heartbeat, extract features from each beat, and fuse them with EEG features.
 3. **Authentication:** a person claims an identity and presents a new recording; the system accepts or rejects the claim.
 4. **Lock / unlock:** each person's secret is locked with AES-256-GCM; a successful authentication unlocks it, a failed one leaves it locked.
@@ -70,6 +71,8 @@ This project builds the full chain for a small group of people:
 
 Everything below is implemented in [`ecg_eeg_biometric_pipeline.ipynb`](ecg_eeg_biometric_pipeline.ipynb).
 
+**0. Merging by person ID.** `subjects.csv` maps every `person_id` to its ECG folder/records and its EEG file; every EEG row also carries the ID in `person_label`. The notebook joins the two modalities on `person_id`, asserts that the ECG person and the EEG label agree for every merged row, and exports the merged per-beat table (`data/merged_ecg_eeg_features.csv`, one row per heartbeat with `person_id`, session, record, beat index, EEG row and all 88 features). The ID is the join key and the **target label**; it is never given to the model as an input, because a column that already contains the answer would make the result meaningless.
+
 **1. Enrollment vs. verification data.** For every person, ECG recording `rec_1` plus EEG rows 1–20 form the **enrollment** session (used for training and for choosing the threshold). ECG recording `rec_2` plus EEG rows 21–40 form the **verification** session, which the model never sees during training. No beat and no EEG row appears on both sides.
 
 **2. ECG preprocessing.** Lead I is band-pass filtered (1–40 Hz, zero-phase Butterworth) to remove baseline wander and noise. R-peaks are detected directly on the signal (polarity-aware peak detection, minimum 300 ms apart). The detector finds **all 100 of the 100** R-peaks annotated in the `.atr` files (±50 ms), and also finds the beats in the unannotated second half of each recording. Each beat is a 0.70 s window (0.25 s before, 0.45 s after the R-peak), covering the P-QRS-T complex. Incomplete beats at the edges are dropped. Result: 230 beats (111 enrollment, 119 verification).
@@ -86,7 +89,7 @@ Everything below is implemented in [`ecg_eeg_biometric_pipeline.ipynb`](ecg_eeg_
 | Non-linear | 3 | approximate entropy, sample entropy, Higuchi fractal dimension |
 | Rhythm | 2 | RR interval to the previous and to the next beat |
 
-**4. EEG features and fusion.** The 38 synthetic EEG features (`person_label` column dropped) are paired with beats (beat *i* ↔ EEG row *i* mod 20 within a session; there is no real time alignment). Feature-level fusion by concatenation gives an **88-dimensional** vector (50 ECG + 38 EEG). Every experiment is reported for **ECG only**, **EEG only** and **Fused** so the contribution of the synthetic EEG is visible.
+**4. EEG features and fusion.** The 38 synthetic EEG features (`person_label` kept as the label, not as a feature) of the same `person_id` are paired with beats (beat *i* ↔ EEG row *i* mod 20 within a session; there is no real time alignment). Feature-level fusion by concatenation gives an **88-dimensional** vector (50 ECG + 38 EEG). Every experiment is reported for **ECG only**, **EEG only** and **Fused** so the contribution of the synthetic EEG is visible.
 
 **5. Model.** Median imputation (sample entropy is occasionally undefined) followed by a Random Forest (300 trees, `random_state=42`). The Random Forest was fixed in advance as the main model; other classifiers are shown only for comparison.
 
@@ -179,7 +182,8 @@ The first version of this repository reported **100% test accuracy**. Re-checkin
 ├── ecg_eeg_biometric_pipeline.ipynb   # full pipeline: data → features → evaluation → lock/unlock → Gradio
 ├── requirements.txt
 ├── data/
-│   ├── ECG_EEG_DATASET.zip            # 5 persons: ECG rec_1/rec_2 (WFDB) + synthetic EEG CSV
+│   ├── ECG_EEG_DATASET.zip            # 5 persons: subjects.csv + ECG rec_1/rec_2 (WFDB) + synthetic EEG CSV
+│   ├── merged_ecg_eeg_features.csv    # merged per-beat table (person_id + 88 features), written by the notebook
 │   └── README.md                      # dataset description and provenance
 ├── demo_samples/
 │   └── Person_0X_probe.zip            # held-out probes for the demo (rec_2 + EEG rows 21–40)
@@ -236,6 +240,7 @@ To regenerate the diagrams: `python docs/make_diagrams.py`.
 ## Limitations
 
 * **Synthetic EEG.** The EEG features are generated, not measured, and carry no real alignment with the ECG. The fused results cannot be read as evidence about real multimodal biometrics.
+* **Merged (chimeric) persons.** ECG and EEG are linked only by the assigned `person_id`, not by being recorded from the same body at the same time. Chimeric datasets are an accepted way to prototype multimodal fusion, but they assume the modalities are independent and can misestimate fused performance (Poh and Bengio, reference 15).
 * **Very small population.** 5 people. Unknown-impostor error rates in particular will change with more people; real evaluation needs tens to hundreds of subjects (e.g. the full ECG-ID database has 90 people and 310 recordings).
 * **Same-day sessions.** `rec_1` and `rec_2` were recorded on the same day. ECG changes with posture, heart rate, stress, medication and over months; cross-day evaluation is a stronger test.
 * **Few attempts.** S1 has 20 genuine attempts per configuration, so a single error moves FRR by 5 percentage points. Treat the numbers as rough.
@@ -304,6 +309,7 @@ The authors thank Prof. Spoorthi G S for her guidance throughout the project, Dr
 12. A. J. Bidgoly, H. J. Bidgoly, and Z. Arezoumand, "A Survey on Methods and Challenges in EEG Based Authentication," Computers & Security, vol. 93, p. 101788, Jun. 2020, doi: 10.1016/j.cose.2020.101788.
 13. H. B. Hwang, J. Lee, H. Kwon, B. Chung, J. Lee, and I. Y. Kim, "Preliminary Study of Novel Bio-Crypto Key Generation Using Clustering-Based Binarization of ECG Features," Sensors, vol. 24, no. 5, p. 1556, Feb. 2024, doi: 10.3390/s24051556.
 14. A. Rahman, M. E. H. Chowdhury, A. Khandakar, S. Kiranyaz, K. H. Shahriar Zaman, M. B. I. Reaz, M. T. Islam, M. Ezeddin, and M. A. Kadir, "Multimodal EEG and Keystroke Dynamics Based Biometric System Using Machine Learning Algorithms," IEEE Access, vol. 9, pp. 94625–94643, 2021, doi: 10.1109/ACCESS.2021.3092840.
+15. N. Poh and S. Bengio, "Can Chimeric Persons Be Used in Multimodal Biometric Authentication Experiments?," in Machine Learning for Multimodal Interaction (MLMI 2005), LNCS 3869, pp. 87–100, Springer, 2006, doi: 10.1007/11677482_8.
 
 ---
 
