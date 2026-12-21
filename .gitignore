@@ -1,0 +1,6 @@
+__pycache__/
+.ipynb_checkpoints/
+.DS_Store
+__MACOSX/
+# extracted copy of data/ECG_EEG_DATASET.zip (created by the notebook)
+data/ECG_EEG_DATASET/
