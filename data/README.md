@@ -1,67 +1,53 @@
 # Dataset
 
-This project uses a 5-subject multimodal physiological dataset combining ECG (Electrocardiogram) and EEG (Electroencephalogram) recordings.
+`ECG_EEG_DATASET.zip` holds a small multimodal dataset of **5 persons**. Each person has two ECG recordings and one file of EEG features. The notebook extracts it automatically to `data/ECG_EEG_DATASET/`.
 
-## Source
+## Where the data comes from
 
-The ECG signals were sourced and processed using the [PhysioNet WFDB toolkit](https://physionet.org/about/software/) (Moody, Mark, and Goldberger, 2001). The EEG features used here are realistic synthetic features generated to align per-beat with the ECG records, prepared specifically for this prototype.
+| Part | Nature | Details |
+|---|---|---|
+| **ECG** | Real recordings (believed to be from PhysioNet **ECG-ID**) | The WFDB headers match the ECG-ID database: 500 Hz, 12-bit, 20 s per record, channels `ECG I` and `ECG I filtered`, comments with age, sex and recording date (07.12.2004 and 15.03.2005). The `.atr` files contain ECG-ID's partial annotations (10 R-peaks `N` + 10 T-waves `t` per record). The person numbering here (Person_01–05) may not equal the ECG-ID person numbers. |
+| **EEG** | **Synthetic** | `EEG_person_X_realistic.csv`: 40 rows × 38 generated features per person plus a `person_label` column. They were generated per person to look like EEG band-power features; they were not computed from recorded EEG and are not time-aligned with the ECG. Evidence: within a person the 38 features are almost uncorrelated (mean \|r\| ≈ 0.12–0.13, what independent random draws give with 40 rows), whereas real band powers from neighbouring electrodes are strongly correlated. |
 
-The full dataset zip (`ECG_EEG_DATASET.zip`) is available in the project directory of the original Google Drive workspace. For reproduction, place the extracted folder at the path referenced by `BASE_DIR` in the notebook.
+If you reuse the ECG recordings, credit the ECG-ID database (Lugovaya 2005, PhysioNet, Open Data Commons Attribution License v1.0); see the references in the main README.
 
-## Dataset Statistics
-
-| Property | Value |
-| --- | --- |
-| Number of subjects | 5 |
-| Beats per subject | 40 |
-| Total beats | 200 |
-| ECG sampling rate | 500 Hz |
-| ECG beat window | 200 samples pre-R + 200 samples post-R (400 total) |
-| ECG records per subject | 2 (`rec_1`, `rec_2`) |
-| EEG features per beat | 38 (pre-extracted, CSV) |
-| Fused feature vector | 89 dimensions (51 ECG + 38 EEG) |
-
-## Expected Folder Structure
-
-After extracting the dataset zip, the folder layout should look like:
+## Folder structure
 
 ```
 ECG_EEG_DATASET/
 ├── Person_01/
-│   ├── rec_1.dat
-│   ├── rec_1.hea
-│   ├── rec_1.atr
-│   ├── rec_2.dat
-│   ├── rec_2.hea
-│   ├── rec_2.atr
-│   └── EEG_person_1_realistic.csv
-├── Person_02/
-│   ├── rec_1.dat
-│   ├── rec_1.hea
-│   ├── rec_1.atr
-│   ├── rec_2.dat
-│   ├── rec_2.hea
-│   ├── rec_2.atr
-│   └── EEG_person_2_realistic.csv
-├── Person_03/
-│   └── ...
-├── Person_04/
-│   └── ...
-└── Person_05/
-    └── ...
+│   ├── rec_1.dat  rec_1.hea  rec_1.atr     # ECG recording 1  -> enrollment
+│   ├── rec_2.dat  rec_2.hea  rec_2.atr     # ECG recording 2  -> verification (held out)
+│   └── EEG_person_1_realistic.csv          # rows 1–20 enrollment, rows 21–40 verification
+├── Person_02/ ...
+├── Person_03/ ...
+├── Person_04/ ...
+└── Person_05/ ...
 ```
 
-The notebook expects `BASE_DIR` to point to the `ECG_EEG_DATASET/` root.
+## Statistics (as used by the notebook)
 
-## File Formats
+| Property | Value |
+| --- | --- |
+| Persons | 5 (3 female, 2 male, age 21–25) |
+| ECG records per person | 2 (same day) |
+| ECG sampling rate / length | 500 Hz / 20 s |
+| Annotated R-peaks per record | 10 (first half of the record only) |
+| Detected R-peaks per record | 19–28 (all annotated ones found) |
+| Usable beats | 111 enrollment (`rec_1`), 119 verification (`rec_2`) |
+| Beat window | 0.25 s before + 0.45 s after the R-peak (350 samples) |
+| EEG rows per person | 40 synthetic rows × 38 features |
+| Features per beat | 50 ECG + 38 EEG = 88 fused |
 
-- **`.dat`** — raw ECG signal data in WFDB binary format
-- **`.hea`** — WFDB header file describing channel count, sampling rate, gain, etc.
-- **`.atr`** — WFDB annotation file containing R-peak locations (used for beat segmentation)
-- **`EEG_person_X_realistic.csv`** — per-beat EEG feature matrix; rows correspond to ECG beats (with synchronization performed at runtime), columns are the 38 EEG features. Optionally contains a `person_label` column which is dropped before fusion.
+## File formats
 
-## Important Notes
+- **`.dat`**: ECG samples, WFDB format 16 (two channels; the notebook uses channel 0 and filters it itself).
+- **`.hea`**: WFDB header (sampling rate, gain, channel names, subject comments).
+- **`.atr`**: WFDB annotations: `N` = R-peak, `t` = T-wave. Only used to *validate* the R-peak detector; beats are taken from the detector.
+- **`EEG_person_X_*.csv`**: 38 feature columns (`F3_delta` … `occipital_symmetry`) + `person_label` (dropped before modelling).
 
-- **Privacy:** ECG and EEG are biometric health data. The dataset in this repository is for academic research and demonstration only.
-- **Scale:** The 5-subject scope is a deliberate proof-of-concept boundary. For benchmark evaluation, see the public datasets recommended in the main `README.md` under [Limitations](../README.md#limitations) — PhysioNet ECG-ID, MIT-BIH, PTB, BED, and DEAP.
-- **Reproducibility:** The notebook fixes `random_state=42` for the train-test split and Random Forest, so reported numbers are reproducible end-to-end given the same dataset.
+## Notes
+
+- **Privacy:** ECG is health data; this dataset is for academic demonstration only.
+- **Scale:** 5 people and same-day recordings are a proof-of-concept boundary; see *Limitations* in the main README.
+- **Reproducibility:** `random_state=42` everywhere; re-running the notebook reproduces `docs/results.json` (small differences are possible across library versions).

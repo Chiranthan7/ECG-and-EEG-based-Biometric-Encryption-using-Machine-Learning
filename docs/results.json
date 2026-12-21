@@ -1,0 +1,234 @@
+{
+  "dataset": {
+    "persons": 5,
+    "train_beats": 111,
+    "test_beats": 119,
+    "ecg_features": 50,
+    "eeg_features": 38,
+    "fused_features": 88,
+    "beats_per_attempt": 5,
+    "rpeak_detector_recall": "100/100"
+  },
+  "identification_rec1_to_rec2": {
+    "ECG": {
+      "features": 50,
+      "train beats": 111,
+      "test beats": 119,
+      "accuracy": 0.9916,
+      "macro F1": 0.9922,
+      "errors": 1
+    },
+    "EEG": {
+      "features": 38,
+      "train beats": 111,
+      "test beats": 119,
+      "accuracy": 0.9832,
+      "macro F1": 0.9833,
+      "errors": 2
+    },
+    "Fused": {
+      "features": 88,
+      "train beats": 111,
+      "test beats": 119,
+      "accuracy": 1.0,
+      "macro F1": 1.0,
+      "errors": 0
+    }
+  },
+  "verification_random_forest": {
+    "ECG": {
+      "accuracy": 0.9916,
+      "tau": 0.484,
+      "S1 FAR": 0.0,
+      "S1 FRR": 0.2,
+      "S1 EER": 0.0,
+      "S2 FAR": 0.175,
+      "S2 FRR": 0.05,
+      "S2 EER": 0.1375
+    },
+    "EEG": {
+      "accuracy": 0.9832,
+      "tau": 0.3395,
+      "S1 FAR": 0.0,
+      "S1 FRR": 0.0,
+      "S1 EER": 0.0,
+      "S2 FAR": 0.125,
+      "S2 FRR": 0.0,
+      "S2 EER": 0.0125
+    },
+    "Fused": {
+      "accuracy": 1.0,
+      "tau": 0.4765,
+      "S1 FAR": 0.0,
+      "S1 FRR": 0.15,
+      "S1 EER": 0.0,
+      "S2 FAR": 0.1,
+      "S2 FRR": 0.0,
+      "S2 EER": 0.0688
+    }
+  },
+  "classifier_comparison": {
+    "ECG | Extra Trees": {
+      "accuracy": 0.9664,
+      "tau": 0.495,
+      "S1 FAR": 0.0,
+      "S1 FRR": 0.2,
+      "S1 EER": 0.0,
+      "S2 FAR": 0.0875,
+      "S2 FRR": 0.2,
+      "S2 EER": 0.15
+    },
+    "ECG | Logistic Regression": {
+      "accuracy": 1.0,
+      "tau": 0.475,
+      "S1 FAR": 0.0,
+      "S1 FRR": 0.0,
+      "S1 EER": 0.0,
+      "S2 FAR": 0.2375,
+      "S2 FRR": 0.0,
+      "S2 EER": 0.175
+    },
+    "ECG | Random Forest (main)": {
+      "accuracy": 0.9916,
+      "tau": 0.484,
+      "S1 FAR": 0.0,
+      "S1 FRR": 0.2,
+      "S1 EER": 0.0,
+      "S2 FAR": 0.175,
+      "S2 FRR": 0.05,
+      "S2 EER": 0.1375
+    },
+    "ECG | SVM (RBF)": {
+      "accuracy": 0.9832,
+      "tau": 0.431,
+      "S1 FAR": 0.0,
+      "S1 FRR": 0.0,
+      "S1 EER": 0.0,
+      "S2 FAR": 0.1875,
+      "S2 FRR": 0.0,
+      "S2 EER": 0.05
+    },
+    "Fused | Extra Trees": {
+      "accuracy": 1.0,
+      "tau": 0.4875,
+      "S1 FAR": 0.0,
+      "S1 FRR": 0.2,
+      "S1 EER": 0.0,
+      "S2 FAR": 0.1,
+      "S2 FRR": 0.05,
+      "S2 EER": 0.0563
+    },
+    "Fused | Logistic Regression": {
+      "accuracy": 1.0,
+      "tau": 0.4825,
+      "S1 FAR": 0.0,
+      "S1 FRR": 0.0,
+      "S1 EER": 0.0,
+      "S2 FAR": 0.125,
+      "S2 FRR": 0.0,
+      "S2 EER": 0.075
+    },
+    "Fused | Random Forest (main)": {
+      "accuracy": 1.0,
+      "tau": 0.4765,
+      "S1 FAR": 0.0,
+      "S1 FRR": 0.15,
+      "S1 EER": 0.0,
+      "S2 FAR": 0.1,
+      "S2 FRR": 0.0,
+      "S2 EER": 0.0688
+    },
+    "Fused | SVM (RBF)": {
+      "accuracy": 1.0,
+      "tau": 0.4155,
+      "S1 FAR": 0.0,
+      "S1 FRR": 0.0,
+      "S1 EER": 0.0,
+      "S2 FAR": 0.0125,
+      "S2 FRR": 0.0,
+      "S2 EER": 0.0
+    }
+  },
+  "ecg_feature_family_ablation": {
+    "Time domain (15)": {
+      "identification accuracy": 0.9076,
+      "S1 EER": 0.0,
+      "S2 EER": 0.0875
+    },
+    "Frequency domain (10)": {
+      "identification accuracy": 0.8992,
+      "S1 EER": 0.0062,
+      "S2 EER": 0.1
+    },
+    "Wavelet db4 (20)": {
+      "identification accuracy": 0.7983,
+      "S1 EER": 0.1,
+      "S2 EER": 0.2
+    },
+    "Non-linear (3)": {
+      "identification accuracy": 0.7983,
+      "S1 EER": 0.0625,
+      "S2 EER": 0.25
+    },
+    "Rhythm / RR (2)": {
+      "identification accuracy": 0.5294,
+      "S1 EER": 0.2875,
+      "S2 EER": 0.35
+    },
+    "All ECG (50)": {
+      "identification accuracy": 0.9916,
+      "S1 EER": 0.0,
+      "S2 EER": 0.1375
+    }
+  },
+  "beats_per_attempt": {
+    "ECG | K=1": {
+      "\u2248 seconds": 0.8,
+      "S1 EER": 0.0011,
+      "S2 EER": 0.1471,
+      "unknown-impostor attempts": 476.0
+    },
+    "Fused | K=1": {
+      "\u2248 seconds": 0.8,
+      "S1 EER": 0.0,
+      "S2 EER": 0.0924,
+      "unknown-impostor attempts": 476.0
+    },
+    "ECG | K=3": {
+      "\u2248 seconds": 2.4,
+      "S1 EER": 0.0,
+      "S2 EER": 0.141,
+      "unknown-impostor attempts": 156.0
+    },
+    "Fused | K=3": {
+      "\u2248 seconds": 2.4,
+      "S1 EER": 0.0,
+      "S2 EER": 0.0769,
+      "unknown-impostor attempts": 156.0
+    },
+    "ECG | K=5": {
+      "\u2248 seconds": 4.0,
+      "S1 EER": 0.0,
+      "S2 EER": 0.1375,
+      "unknown-impostor attempts": 80.0
+    },
+    "Fused | K=5": {
+      "\u2248 seconds": 4.0,
+      "S1 EER": 0.0,
+      "S2 EER": 0.0688,
+      "unknown-impostor attempts": 80.0
+    },
+    "ECG | K=10": {
+      "\u2248 seconds": 8.0,
+      "S1 EER": 0.0,
+      "S2 EER": 0.0972,
+      "unknown-impostor attempts": 36.0
+    },
+    "Fused | K=10": {
+      "\u2248 seconds": 8.0,
+      "S1 EER": 0.0,
+      "S2 EER": 0.0833,
+      "unknown-impostor attempts": 36.0
+    }
+  }
+}
