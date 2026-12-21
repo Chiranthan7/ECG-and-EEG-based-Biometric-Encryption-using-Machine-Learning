@@ -1,4 +1,4 @@
-"""Regenerates docs/architecture.png, docs/activity_diagram.png and docs/use_case_diagram.png.
+"""Regenerates docs/system_architecture.png, docs/authentication_activity_flow.png and docs/use_case.png.
 
 The diagrams describe exactly what ecg_eeg_biometric_pipeline.ipynb does.
 Run from the repository root:  python docs/make_diagrams.py
@@ -112,7 +112,7 @@ def architecture():
     ax.text(14.15, 2.0, "Verification uses the\nheld-out rec_2 + EEG rows 21–40", ha="center", fontsize=9,
             color=MUTED, style="italic")
 
-    fig.savefig(os.path.join(OUT, "architecture.png"), dpi=150, bbox_inches="tight", facecolor="white")
+    fig.savefig(os.path.join(OUT, "system_architecture.png"), dpi=150, bbox_inches="tight", facecolor="white")
     plt.close(fig)
 
 
@@ -165,7 +165,7 @@ def activity():
         ax.add_patch(Ellipse((9.9, top - 0.75), 0.5, 0.5, fc="white", ec=INK, lw=1.6))
         ax.add_patch(Ellipse((9.9, top - 0.75), 0.3, 0.3, color=INK))
 
-    fig.savefig(os.path.join(OUT, "activity_diagram.png"), dpi=150, bbox_inches="tight", facecolor="white")
+    fig.savefig(os.path.join(OUT, "authentication_activity_flow.png"), dpi=150, bbox_inches="tight", facecolor="white")
     plt.close(fig)
 
 
@@ -219,7 +219,7 @@ def use_case():
     include(8.95, 6.3, 8.3, 5.2, 0.65, 0.0)         # enroll -> preprocess
     ax.text(7.5, 1.0, "The key is random and held by the vault; it is released only when verification passes.",
             ha="center", fontsize=9.5, color=MUTED, style="italic")
-    fig.savefig(os.path.join(OUT, "use_case_diagram.png"), dpi=150, bbox_inches="tight", facecolor="white")
+    fig.savefig(os.path.join(OUT, "use_case.png"), dpi=150, bbox_inches="tight", facecolor="white")
     plt.close(fig)
 
 
