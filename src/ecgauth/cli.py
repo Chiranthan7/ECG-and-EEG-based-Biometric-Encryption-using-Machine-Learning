@@ -65,6 +65,18 @@ def _cmd_figures(a):
     make_all(a.results, a.out, a.ecgid)
 
 
+def _cmd_report(a):
+    from .reporting.report import write
+
+    print(write(a.results, a.out))
+
+
+def _cmd_diagram(a):
+    from .reporting.diagrams import draw
+
+    print(draw(a.out))
+
+
 def _cmd_artifacts(a):
     from .application.artifacts import build
 
@@ -132,6 +144,15 @@ def main(argv: list[str] | None = None) -> int:
     f.add_argument("--out", default="docs/figures")
     f.add_argument("--ecgid", default="data/raw/ecgiddb")
     f.set_defaults(fn=_cmd_figures)
+
+    rp = sub.add_parser("report", help="render docs/results.md from experiment results")
+    rp.add_argument("--results", default="experiments/results")
+    rp.add_argument("--out", default="docs/results.md")
+    rp.set_defaults(fn=_cmd_report)
+
+    dg = sub.add_parser("diagram", help="draw the architecture diagram")
+    dg.add_argument("--out", default="docs/figures/architecture.png")
+    dg.set_defaults(fn=_cmd_diagram)
 
     b = sub.add_parser("build-artifacts", help="fit background models for the app and export demo samples")
     b.add_argument("--ecgid", default="data/raw/ecgiddb")

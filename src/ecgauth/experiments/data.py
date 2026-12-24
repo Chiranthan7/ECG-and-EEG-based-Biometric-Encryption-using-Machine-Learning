@@ -153,6 +153,8 @@ def _degrade(sig: np.ndarray, fs: float, kind: str, level: float, rng: np.random
         return perturb.add_baseline_wander(sig, fs, level, 0.3, rng)
     if kind == "mains":
         return perturb.add_powerline(sig, fs, level)
+    if kind == "reverse":
+        return perturb.time_reverse(sig)
     raise ValueError(f"unknown degradation {kind!r}")
 
 

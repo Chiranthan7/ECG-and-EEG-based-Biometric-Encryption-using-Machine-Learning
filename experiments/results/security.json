@@ -1,0 +1,211 @@
+{
+  "ecg_config": {
+    "feature_set": "waveform",
+    "verifier": "lda"
+  },
+  "S1_replay": {
+    "ecg": {
+      "replays_flagged": 89,
+      "replays": 89,
+      "fresh_probes_flagged": 0,
+      "fresh_probes": 991,
+      "fresh_max_similarity_median": 0.9859431576818218,
+      "fresh_max_similarity_max": 0.9991199782478088,
+      "threshold": 0.9995
+    },
+    "eeg_synthetic": {
+      "replays_flagged": 30,
+      "replays": 30,
+      "fresh_probes_flagged": 0,
+      "fresh_probes": 600,
+      "threshold": 0.99999
+    }
+  },
+  "S2_vault": {
+    "cases": {
+      "flip_secret_ct": "VaultTamperError",
+      "flip_secret_tag": "VaultTamperError",
+      "flip_secret_nonce": "VaultTamperError",
+      "flip_wrapped_dek_ct": "VaultTamperError",
+      "flip_wrapped_dek_tag": "VaultTamperError",
+      "flip_wrapped_dek_nonce": "VaultTamperError",
+      "swap_records_alice_bob": "VaultTamperError",
+      "truncate_ciphertext": "VaultTamperError",
+      "unmodified_control": "decrypted",
+      "rejected_decision": "VaultLockedError",
+      "wrong_passphrase": "VaultTamperError"
+    },
+    "all_attacks_fail_closed": true,
+    "control_decrypts": true
+  },
+  "S3_manipulation": {
+    "none": {
+      "victim_attempts_accepted": 0.9226712105638903,
+      "per_split": [
+        0.9367816091954023,
+        0.958904109589041,
+        0.8582278481012658,
+        0.8791469194312796,
+        0.9802955665024631
+      ]
+    },
+    "gain_x2": {
+      "victim_attempts_accepted": 0.9226712105638903,
+      "per_split": [
+        0.9367816091954023,
+        0.958904109589041,
+        0.8582278481012658,
+        0.8791469194312796,
+        0.9802955665024631
+      ]
+    },
+    "gain_x0.5": {
+      "victim_attempts_accepted": 0.9226712105638903,
+      "per_split": [
+        0.9367816091954023,
+        0.958904109589041,
+        0.8582278481012658,
+        0.8791469194312796,
+        0.9802955665024631
+      ]
+    },
+    "noise_20dB": {
+      "victim_attempts_accepted": 0.9169725480221956,
+      "per_split": [
+        0.9224806201550387,
+        0.9590443686006825,
+        0.8625954198473282,
+        0.86810551558753,
+        0.972636815920398
+      ]
+    },
+    "time_reversed": {
+      "victim_attempts_accepted": 0.07069288588060671,
+      "per_split": [
+        0.08464566929133858,
+        0.11428571428571428,
+        0.052770448548812667,
+        0.05596107055961071,
+        0.04580152671755725
+      ]
+    },
+    "splice_1_of_5_attacker_beats": {
+      "victim_attempts_accepted": 0.8590742834883383,
+      "per_split": [
+        0.8697318007662835,
+        0.8595890410958904,
+        0.769620253164557,
+        0.8530805687203792,
+        0.9433497536945813
+      ]
+    },
+    "splice_2_of_5_attacker_beats": {
+      "victim_attempts_accepted": 0.6852115411402518,
+      "per_split": [
+        0.710727969348659,
+        0.7294520547945206,
+        0.5265822784810127,
+        0.7203791469194313,
+        0.7389162561576355
+      ]
+    },
+    "splice_3_of_5_attacker_beats": {
+      "victim_attempts_accepted": 0.39002075414955095,
+      "per_split": [
+        0.39080459770114945,
+        0.4212328767123288,
+        0.23291139240506328,
+        0.46919431279620855,
+        0.43596059113300495
+      ]
+    },
+    "splice_4_of_5_attacker_beats": {
+      "victim_attempts_accepted": 0.16216571456094397,
+      "per_split": [
+        0.14942528735632185,
+        0.1780821917808219,
+        0.15949367088607594,
+        0.22037914691943128,
+        0.10344827586206896
+      ]
+    }
+  },
+  "S4_operating_points": {
+    "eer_cross_day": {
+      "mean": 0.0814759149586242,
+      "ci95": [
+        0.052331463411015855,
+        0.11062036650623255
+      ]
+    },
+    "eer_enr": {
+      "mean": 0.07577436694864047,
+      "ci95": [
+        0.05562042699237764,
+        0.0959283069049033
+      ]
+    },
+    "eer_same_day": {
+      "mean": 0.0724342701205418,
+      "ci95": [
+        0.0542169298508655,
+        0.09065161039021809
+      ]
+    },
+    "eer_unk": {
+      "mean": 0.08021116642321979,
+      "ci95": [
+        0.06606924018136393,
+        0.09435309266507566
+      ]
+    },
+    "far_enr@eer": {
+      "mean": 0.056336251613712626,
+      "ci95": [
+        0.028510594306590933,
+        0.08416190892083432
+      ]
+    },
+    "far_enr@far1": {
+      "mean": 0.012494797251847762,
+      "ci95": [
+        0.005863656389624285,
+        0.019125938114071237
+      ]
+    },
+    "far_unk@eer": {
+      "mean": 0.06414096621742657,
+      "ci95": [
+        0.04238274992228082,
+        0.08589918251257232
+      ]
+    },
+    "far_unk@far1": {
+      "mean": 0.013109184378591428,
+      "ci95": [
+        0.0073816282205144195,
+        0.018836740536668437
+      ]
+    },
+    "frr@eer": {
+      "mean": 0.10639665238304899,
+      "ci95": [
+        0.06652045047884664,
+        0.14627285428725134
+      ]
+    },
+    "frr@far1": {
+      "mean": 0.3599125810092755,
+      "ci95": [
+        0.29403375801553505,
+        0.4257914040030159
+      ]
+    }
+  },
+  "out_of_scope": [
+    "replay of a different recording of the victim (needs live acquisition / challenge-response)",
+    "hardware presentation attacks (waveform generators, e.g. Eberz et al. NDSS 2017)",
+    "template inversion and hill-climbing on the score API",
+    "side channels and compromise of the host running the vault"
+  ]
+}

@@ -146,10 +146,11 @@ class Runner:
                     res = evaluate_single(run_ecg(b, sp, ver, fs))
                     rows.append({"split": sp.seed, "feature_set": fs, "verifier": ver, **_flat(res)})
             log.info("E1 split %d done", sp.seed)
-        # Requirement (fixed a priori): a deployable verifier must enroll new users without
-        # retraining and give scores that do not depend on who else is enrolled. The closed-set
-        # RF violates this (see the gallery-size analysis below), so it is reported as a
-        # baseline but excluded from selection.
+        # Requirement (fixed a priori, a design property rather than a measured one): a
+        # deployable verifier must enroll new users without retraining and give scores that do
+        # not depend on who else is enrolled. The closed-set RF violates this, so it is reported
+        # as a baseline but excluded from selection. The gallery-size analysis below is reported
+        # for transparency (pooled EER rises with gallery size for every verifier).
         selected = []
         for sp in splits:
             cand = [r for r in rows if r["split"] == sp.seed and r["verifier"] != "rf"]
