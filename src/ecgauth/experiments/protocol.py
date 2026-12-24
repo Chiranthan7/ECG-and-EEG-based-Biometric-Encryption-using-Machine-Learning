@@ -57,7 +57,8 @@ def make_splits(records_per_person: dict[str, int], n_splits: int, master_seed: 
         n_fit, n_cal = round(f_fit * len(perm)), round(f_cal * len(perm))
         fit, cal, ev = perm[:n_fit], perm[n_fit:n_fit + n_cal], perm[n_fit + n_cal:]
         n_unk, n_cu = round(f_unknown * len(ev)), round(f_unknown * len(cal))
-        out.append(Split(k, fit, cal[n_cu:], cal[:n_cu], ev[n_unk:], ev[:n_unk] + single))
+        # split seeds are unique per (master seed, k): they also seed EEG generation and pairing
+        out.append(Split(master_seed * 1000 + k, fit, cal[n_cu:], cal[:n_cu], ev[n_unk:], ev[:n_unk] + single))
     return out
 
 
@@ -98,7 +99,9 @@ class ProtocolBuilder:
         for p in self.by_person:
             self.by_person[p].sort(key=lambda r: (r.rec_date, r.rec_index))
         self.eeg = eeg
-        if eeg is not None:
+        if eeg is not None and eeg.aligned is not None:
+            self.pairing = dict(eeg.pairing)
+        elif eeg is not None:
             persons = sorted(self.by_person)
             if eeg.n_subjects < len(persons):
                 raise ValueError(f"EEG corpus has {eeg.n_subjects} subjects for {len(persons)} ECG persons")
@@ -111,6 +114,11 @@ class ProtocolBuilder:
 
     def _eeg_link(self, a: Attempt, person: str, rank: int, enrolled: bool) -> Attempt:
         if self.eeg is None:
+            return a
+        if self.eeg.aligned is not None:                      # one EEG recording per ECG recording
+            subj, slot = self.eeg.aligned[a.record]
+            a.eeg_session = slot
+            a.eeg_epoch = a.window % len(self.eeg.sessions[(subj, slot)].features)
             return a
         s = self.pairing[person]
         if a.condition == "enrollment":
@@ -163,7 +171,8 @@ class ProtocolBuilder:
         X, y = [], []
         for p in persons:
             s = self.pairing[p]
-            for ses in range(self.n_eeg_sessions):
+            slots = sorted(k[1] for k in self.eeg.sessions if k[0] == s)
+            for ses in slots:
                 f = self.eeg.sessions[(s, ses)].features
                 X.append(f)
                 y += [p] * len(f)

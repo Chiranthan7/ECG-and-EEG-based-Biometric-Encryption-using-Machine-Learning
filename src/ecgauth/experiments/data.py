@@ -96,10 +96,20 @@ class EEGSessionFeatures:
 
 @dataclass
 class EEGCorpus:
+    """Synthetic EEG features. ``sessions`` is keyed by (subject, slot).
+
+    Standalone corpora (Track B): slot = session index. Aligned corpora (Track C): one EEG
+    recording per ECG recording; ``aligned`` maps an ECG record key to its (subject, slot) and
+    ``pairing`` maps ECG person -> synthetic subject. The EEG session of a slot is the index of
+    the ECG recording day, so same-day / cross-day mean the same thing for both modalities.
+    """
+
     scenario: str
     seed: int
     config: dict
     sessions: dict[tuple[int, int], EEGSessionFeatures] = field(default_factory=dict)
+    aligned: dict[str, tuple[int, int]] | None = None
+    pairing: dict[str, int] | None = None
 
     @property
     def n_subjects(self) -> int:
@@ -129,15 +139,71 @@ def session_features(data: np.ndarray, fs: float, ch_names: list[str], epoch_s: 
 
 
 def build_eeg_corpus(scenario: str, seed: int, n_subjects: int, n_sessions: int = 3, epoch_s: float = 4.0,
-                     **cfg_overrides) -> EEGCorpus:
+                     shuffle_identity: bool = False, **cfg_overrides) -> EEGCorpus:
+    """Standalone synthetic EEG corpus (Track B).
+
+    ``shuffle_identity=True`` is a negative control: every (subject, session) recording is generated
+    from the parameters of a *random* subject, so labels carry no stable identity even if lambda > 0."""
     cfg = GeneratorConfig.scenario(scenario, **cfg_overrides)
     gen = SyntheticEEGGenerator(cfg, seed)
     corpus = EEGCorpus(scenario, seed, cfg.to_dict())
+    rng = np.random.default_rng([seed, 7919])
     for s in range(n_subjects):
         for ses in range(n_sessions):
-            rec = gen.generate_recording(s, ses)
+            src = int(rng.integers(10_000)) + n_subjects if shuffle_identity else s
+            rec = gen.generate_recording(src, ses)
             F, clean, q = session_features(rec.data, rec.fs, rec.ch_names, epoch_s, cfg.mains_hz)
             corpus.sessions[(s, ses)] = EEGSessionFeatures(s, ses, F, clean, q)
+    return corpus
+
+
+SESSION_MODES = ("independent", "day")
+
+
+def build_aligned_eeg_corpus(ecg: list[ECGRecordFeatures], scenario: str, seed: int, pairing_seed: int,
+                             duration_s: float = 20.0, epoch_s: float = 4.0, session_mode: str = "independent",
+                             **cfg_overrides) -> EEGCorpus:
+    """One synthetic EEG recording per ECG recording (Track C, chimeric pairing).
+
+    ECG person p is paired with synthetic subject pairing[p] (random permutation); every EEG epoch
+    belongs to exactly one ECG recording (no reuse across recordings).
+
+    ``session_mode``
+        ``independent`` (default, main protocol): every EEG recording is its own session (fresh
+        session-level parameters and electrode gains), so the only EEG information shared between
+        enrollment and probe is the subject-level identity controlled by lambda. Scenario A is then
+        a true negative control for every probe.
+        ``day`` (sensitivity analysis): recordings of the same ECG day share one EEG session
+        (session=d, recording=r_within_day). Same-day probes then share session parameters with
+        enrollment - a *session fingerprint* that identifies the session even at lambda = 0, whose
+        size rests on uncalibrated assumptions (session/recording variability).
+    """
+    if session_mode not in SESSION_MODES:
+        raise ValueError(f"session_mode must be one of {SESSION_MODES}")
+    from ..utils.seeding import child_rng
+
+    cfg = GeneratorConfig.scenario(scenario, duration_s=duration_s, **cfg_overrides)
+    gen = SyntheticEEGGenerator(cfg, seed)
+    by_person: dict[str, list[ECGRecordFeatures]] = {}
+    for r in ecg:
+        by_person.setdefault(r.person, []).append(r)
+    persons = sorted(by_person)
+    perm = child_rng(pairing_seed, "pairing").permutation(len(persons))
+    pairing = {p: int(i) for p, i in zip(persons, perm, strict=True)}
+    corpus = EEGCorpus(scenario, seed, cfg.to_dict(), aligned={}, pairing=pairing)
+    for p in persons:
+        recs = sorted(by_person[p], key=lambda r: (r.rec_date, r.rec_index))
+        days = sorted({r.rec_date for r in recs})
+        within: dict[str, int] = {}
+        for slot, r in enumerate(recs):
+            day = days.index(r.rec_date)
+            k = within.get(r.rec_date, 0)
+            within[r.rec_date] = k + 1
+            rec = (gen.generate_recording(pairing[p], slot, 0) if session_mode == "independent"
+                   else gen.generate_recording(pairing[p], day, k))
+            F, clean, q = session_features(rec.data, rec.fs, rec.ch_names, epoch_s, cfg.mains_hz)
+            corpus.sessions[(pairing[p], slot)] = EEGSessionFeatures(pairing[p], day, F, clean, q)
+            corpus.aligned[r.key] = (pairing[p], slot)
     return corpus
 
 

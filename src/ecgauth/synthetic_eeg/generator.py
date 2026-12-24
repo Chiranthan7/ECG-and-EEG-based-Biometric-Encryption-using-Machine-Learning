@@ -116,7 +116,7 @@ class GeneratorConfig:
     def scenario(cls, name: str, **overrides) -> GeneratorConfig:
         if name not in SCENARIOS:
             raise ValueError(f"unknown scenario {name!r}; choose from {list(SCENARIOS)}")
-        return cls(identity_strength=SCENARIOS[name], **overrides)
+        return cls(**{"identity_strength": SCENARIOS[name], **overrides})   # an explicit lambda overrides the scenario
 
 
 @dataclass

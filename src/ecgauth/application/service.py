@@ -8,8 +8,14 @@ is scored, calibrated to an LLR and compared with the calibrated threshold; the 
 accepted only if **more than half** of the attempts are accepted. (v1 averaged whole
 sessions against a threshold calibrated for something else.)
 
-Every decision also reports signal quality, per-modality evidence and the replay check, so
-a user can see *why* it was made. This is a research demonstration, not a security product.
+Every decision also reports signal quality, per-modality evidence, the duplicate-submission
+check and a plain-language reason, so a user can see *why* it was made.
+
+Duplicate-submission check (not liveness): a probe is rejected if it is byte-identical or
+near-identical to the enrollment recording or to a previously *accepted* submission (the last
+``HISTORY_MAX`` are kept, sealed with the templates). A different recording of the victim, or a
+trivially modified copy (e.g. resampled by 1 % or with 20 dB noise), passes this check - see
+``docs/security.md``. This is a research demonstration, not a security product.
 """
 
 from __future__ import annotations
@@ -27,11 +33,16 @@ from ..signal import ecg as ecg_signal
 from ..signal import eeg as eeg_signal
 from . import artifacts as artifacts_mod
 from .inputs import InputError, read_ecg_zip, read_eeg_npz, validate_user_id
-from .store import TemplateStore, UserRecord
+from .store import TemplateStore, TemplateTamperError, UserRecord
 
 MODES = ("ecg", "eeg", "fusion")
 MIN_ENROLL_BEATS = 10
 MIN_ENROLL_EPOCHS = 3
+HISTORY_MAX = 20
+LOW_ECG_SNR_DB = 10.0
+LOW_ECG_ACCEPT_FRACTION = 0.7
+LOW_EEG_CLEAN_FRACTION = 0.5
+SIM_THRESHOLD = {"ecg": 0.9995, "eeg": 0.99999}
 
 
 @dataclass
@@ -47,6 +58,8 @@ class Decision:
     quality: dict = field(default_factory=dict)
     replay: dict = field(default_factory=dict)
     notes: list[str] = field(default_factory=list)
+    warnings: list[str] = field(default_factory=list)
+    reason: str = ""
     secret: str | None = None
 
     def to_dict(self) -> dict:
@@ -58,8 +71,8 @@ class AuthService:
                  passphrase: str | None = None, operating_point: str = "eer", fusion_rule: str = "sum"):
         self.art = artifacts_mod.load(artifacts_path)
         self.data_dir = Path(data_dir)
-        self.store = TemplateStore(self.data_dir / "templates")
         self.vault = Vault.open(self.data_dir / "vault.json", passphrase=passphrase)
+        self.store = TemplateStore(self.data_dir / "templates", sealer=self.vault.sealer("templates"))
         if operating_point not in ("eer", "far1"):
             raise ValueError("operating_point must be 'eer' or 'far1'")
         self.op, self.rule = operating_point, fusion_rule
@@ -103,7 +116,8 @@ class AuthService:
             self.vault.lock(uid, secret)
         self.store.save(rec)
         return {"user_id": uid, "modalities": sorted(rec.modalities), "secret_locked": bool(secret),
-                "quality": {m: v["quality"] for m, v in rec.modalities.items()}}
+                "quality": {m: v["quality"] for m, v in rec.modalities.items()},
+                "warnings": [w for m, v in rec.modalities.items() for w in quality_warnings(m, v["quality"])]}
 
     # ------------------------------------------------------------------ verification
     def verify(self, user_id: str, mode: str, ecg_file=None, eeg_file=None) -> Decision:
@@ -112,7 +126,11 @@ class AuthService:
             raise InputError(f"Mode must be one of {MODES}.")
         if not self.store.exists(uid):
             raise InputError(f"User {uid!r} is not enrolled.")
-        rec = self.store.load(uid)
+        try:
+            rec = self.store.load(uid)
+        except TemplateTamperError as e:
+            raise InputError(f"Security check failed: {e}. Verification refused; the stored data may have been "
+                             "modified. Re-enroll this user.") from e
         if rec.artifact_version != self.art.version:
             raise InputError("This user was enrolled with a different model version; please re-enroll.")
         d = Decision(uid, mode, False)
@@ -124,25 +142,29 @@ class AuthService:
                 else:
                     raise InputError(f"{m.upper()} was not enrolled for {uid!r}.")
         raw: dict[str, np.ndarray | None] = {}
+        pending: dict = {}                 # fingerprints of this submission, stored only if accepted
         if "ecg" in need and "ecg" in rec.modalities:
             if ecg_file is None:
                 if mode != "fusion":
                     raise InputError("Upload an ECG recording for ECG verification.")
                 d.notes.append("No ECG provided: ECG treated as missing.")
             else:
-                raw["ecg"] = self._score_ecg(rec, read_ecg_zip(ecg_file), d)
+                raw["ecg"] = self._score_ecg(rec, read_ecg_zip(ecg_file), d, pending)
         if "eeg" in need and "eeg" in rec.modalities:
             if eeg_file is None:
                 if mode != "fusion":
                     raise InputError("Upload an EEG recording for EEG verification.")
                 d.notes.append("No EEG provided: EEG treated as missing.")
             else:
-                raw["eeg"] = self._score_eeg(rec, read_eeg_npz(eeg_file), d)
+                raw["eeg"] = self._score_eeg(rec, read_eeg_npz(eeg_file), d, pending)
         raw = {m: s for m, s in raw.items() if s is not None}
         if not raw:
             raise InputError("No usable modality was provided.")
+        for m, q in d.quality.items():
+            d.warnings += quality_warnings(m, q)
         if any(v.get("flagged") for v in d.replay.values()):
-            d.notes.append("Rejected: the submission matches the enrollment data (replay of enrollment recording).")
+            d.reason = ("Rejected: the submission is a duplicate of stored data (" +
+                        "; ".join(f"{m.upper()}: {v['reason']}" for m, v in d.replay.items() if v.get("flagged")) + ").")
             return d
         n = max(len(s) for s in raw.values())
         aligned = {m: np.resize(s, n) for m, s in raw.items()}      # pair attempt j of each modality (cycled)
@@ -159,6 +181,9 @@ class AuthService:
         else:
             d.threshold_llr = float(getattr(fm.fused_thresholds[self.rule], self.op))
         d.accepted = d.attempts_accepted * 2 > d.attempts
+        d.reason = _explain(d, len(aligned))
+        if d.accepted:
+            self._remember(rec, pending)
         if d.accepted and self.vault.has(uid):
             try:
                 d.secret = self.vault.unlock(ReleaseToken(uid, True))
@@ -166,45 +191,103 @@ class AuthService:
                 d.notes.append(f"Accepted, but the stored secret could not be decrypted: {e}")
         return d
 
-    def _score_ecg(self, rec: UserRecord, e, d: Decision) -> np.ndarray:
+    def _score_ecg(self, rec: UserRecord, e, d: Decision, pending: dict) -> np.ndarray:
         good, q = self._ecg_beats(e.signal, e.fs)
         d.quality["ecg"] = q
         k = self.art.k_beats
         if len(good) < k:
             raise InputError(f"ECG probe has only {len(good)} clean beats; at least {k} are needed.")
-        fp = replay.ReplayFingerprint.from_dict(rec.modalities["ecg"]["fingerprint"])
-        d.replay["ecg"] = asdict(replay.check(fp, replay.file_digest(e.digest_bytes), ecg_features.waveform_features(good)))
+        d.replay["ecg"] = self._duplicate_check(rec, "ecg", replay.file_digest(e.digest_bytes),
+                                                ecg_features.waveform_features(good), pending)
         X = ecg_features.extract(good, self.art.ecg_feature_set)
         windows = [X[i:i + k] for i in range(0, len(X) - k + 1, k)]
         v = self.art.ecg_verifier
         v.templates = {rec.user_id: np.asarray(rec.modalities["ecg"]["template"])}
         return v.score(windows, [rec.user_id])[:, 0]
 
-    def _score_eeg(self, rec: UserRecord, g, d: Decision) -> np.ndarray:
+    def _score_eeg(self, rec: UserRecord, g, d: Decision, pending: dict) -> np.ndarray:
         ep, q = self._eeg_epochs(g.data, g.fs)
         d.quality["eeg"] = q
         F = eeg_features.extract(ep)[ep.clean]
         if len(F) == 0:
             raise InputError("EEG probe has no clean 4-s epoch (too many artefacts).")
-        fp = replay.ReplayFingerprint.from_dict(rec.modalities["eeg"]["fingerprint"])
-        d.replay["eeg"] = asdict(replay.check(fp, replay.file_digest(g.digest_bytes), F, sim_threshold=0.99999))
+        d.replay["eeg"] = self._duplicate_check(rec, "eeg", replay.file_digest(g.digest_bytes), F, pending)
         v = self.art.eeg_verifier
         v.templates = {rec.user_id: np.asarray(rec.modalities["eeg"]["template"])}
         return v.score([f[None, :] for f in F], [rec.user_id])[:, 0]
+
+    # ------------------------------------------------------------------ duplicate-submission check
+    def _duplicate_check(self, rec: UserRecord, m: str, digest: str, samples: np.ndarray, pending: dict) -> dict:
+        mod = rec.modalities[m]
+        enr = replay.ReplayFingerprint.from_dict(mod["fingerprint"])
+        c = replay.check(enr, digest, samples, sim_threshold=SIM_THRESHOLD[m])
+        out = asdict(c)
+        if c.flagged:
+            out["reason"] = "matches the enrollment recording"
+        else:
+            for h in mod.get("history", []):
+                hc = replay.check(replay.ReplayFingerprint.from_dict(h), digest, samples, sim_threshold=SIM_THRESHOLD[m])
+                if hc.flagged:
+                    out = asdict(hc)
+                    out["reason"] = "matches a previously accepted submission"
+                    break
+        pending[m] = replay.ReplayFingerprint([digest], np.asarray(samples)).to_dict()
+        return out
+
+    def _remember(self, rec: UserRecord, pending: dict) -> None:
+        """Keep fingerprints of accepted submissions so that re-submitting them is rejected."""
+        for m, fp in pending.items():
+            hist = rec.modalities[m].setdefault("history", [])
+            hist.append(fp)
+            del hist[:-HISTORY_MAX]
+        self.store.save(rec)
 
     # ------------------------------------------------------------------ admin
     def users(self) -> list[dict]:
         out = []
         for u in self.store.users():
-            r = self.store.load(u)
+            try:
+                r = self.store.load(u)
+            except TemplateTamperError:
+                out.append({"user_id": u, "modalities": [], "created": "?", "secret_locked": self.vault.has(u),
+                            "tampered": True})
+                continue
             out.append({"user_id": u, "modalities": sorted(r.modalities), "created": r.created,
-                        "secret_locked": self.vault.has(u)})
+                        "secret_locked": self.vault.has(u), "tampered": False})
         return out
 
     def delete(self, user_id: str) -> None:
         uid = validate_user_id(user_id)
         self.store.delete(uid)
         self.vault.delete(uid)
+
+
+def quality_warnings(modality: str, q: dict) -> list[str]:
+    """Plain-language warnings for poor signal quality (decisions on poor signals are less reliable)."""
+    w = []
+    if modality == "ecg":
+        if q.get("snr_db", 99) < LOW_ECG_SNR_DB:
+            w.append(f"ECG is noisy (beat SNR {q['snr_db']:.1f} dB < {LOW_ECG_SNR_DB:.0f} dB).")
+        det = max(q.get("beats_detected", 0), 1)
+        if q.get("beats_accepted", 0) / det < LOW_ECG_ACCEPT_FRACTION:
+            w.append(f"Only {q['beats_accepted']}/{q['beats_detected']} ECG beats passed quality control.")
+    else:
+        ep = max(q.get("epochs", 0), 1)
+        if q.get("clean_epochs", 0) / ep < LOW_EEG_CLEAN_FRACTION:
+            w.append(f"Only {q['clean_epochs']}/{q['epochs']} EEG epochs are free of artefacts.")
+    return w
+
+
+def _explain(d: Decision, n_modalities: int) -> str:
+    need = d.attempts // 2 + 1
+    ev = ", ".join(f"{m.upper()} {v:+.2f}" for m, v in d.mean_llr.items())
+    if d.accepted:
+        return (f"Accepted: {d.attempts_accepted} of {d.attempts} attempts passed (at least {need} needed). "
+                f"Mean evidence {ev} vs threshold {d.threshold_llr:+.2f}.")
+    weak = [m.upper() for m, v in d.mean_llr.items() if v < 0]
+    hint = f" Evidence against the claim from {', '.join(weak)}." if weak else ""
+    return (f"Rejected: only {d.attempts_accepted} of {d.attempts} attempts passed (at least {need} needed).{hint} "
+            f"Mean evidence {ev} vs threshold {d.threshold_llr:+.2f}.")
 
 
 def eeg_signal_channels() -> list[str]:

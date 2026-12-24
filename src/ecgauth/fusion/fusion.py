@@ -10,7 +10,13 @@ On the LLR scale the score-level rules are principled:
                regression on development LLRs (reliability-based weighting).
 ``quality``    as ``weighted`` but each weight is multiplied by the probe's signal-quality
                index in [0, 1] (dynamic down-weighting of a degraded modality).
+``adaptive``   logistic regression on [LLR_m, q_m * LLR_m] fitted on development data: the
+               weight of each modality becomes a learned linear function of its quality index.
 ``and`` / ``or``  decision-level rules with per-modality thresholds set on development data.
+``sum_floor``  accept if the LLR sum passes its threshold *and* every modality's LLR is at
+               least a floor (5th percentile of that modality's development genuine LLRs), so a
+               strong stolen modality cannot carry a contradicting one (single-modality
+               compromise), at a bounded cost of about 5% genuine rejections per modality.
 
 Missing modality: the fused score falls back to the available modality's LLR and its own
 development threshold, so verification degrades gracefully instead of failing.
@@ -27,7 +33,7 @@ from sklearn.linear_model import LogisticRegression
 
 from ..evaluation.metrics import eer, threshold_at_far
 
-SCORE_RULES = ("sum", "weighted", "quality")
+SCORE_RULES = ("sum", "weighted", "quality", "adaptive")
 
 
 def _logreg() -> LogisticRegression:
@@ -38,7 +44,7 @@ def _logreg() -> LogisticRegression:
     if "alpha" in inspect.signature(LogisticRegression).parameters:
         return LogisticRegression(class_weight="balanced", alpha=1e-3)
     return LogisticRegression(class_weight="balanced", C=1e3)
-DECISION_RULES = ("and", "or")
+DECISION_RULES = ("and", "or", "sum_floor")
 
 
 class ScoreCalibrator:
@@ -92,6 +98,9 @@ class FusionModel:
     modalities: dict[str, ModalityModel] = field(default_factory=dict)
     weights: dict[str, float] = field(default_factory=dict)
     fused_thresholds: dict[str, Thresholds] = field(default_factory=dict)   # per score rule
+    adaptive_coef: dict[str, tuple[float, float]] = field(default_factory=dict)   # m -> (a_m, b_m)
+    floors: dict[str, float] = field(default_factory=dict)
+    floor_quantile: float = 0.05
 
     @classmethod
     def fit(cls, dev_scores: dict[str, tuple[np.ndarray, np.ndarray]],
@@ -112,9 +121,20 @@ class FusionModel:
         w = np.maximum(lr.coef_[0], 0.0)
         w = w / w.sum() * len(mods) if w.sum() > 0 else np.ones(len(mods))
         fm.weights = dict(zip(mods, map(float, w), strict=True))
+        for m in mods:
+            fm.floors[m] = float(np.quantile(llr[m][0], fm.floor_quantile))
+        if dev_quality:
+            qg = np.stack([dev_quality[m][0] for m in mods], axis=1)
+            qi = np.stack([dev_quality[m][1] for m in mods], axis=1)
+            Xa = np.vstack([np.hstack([gen, qg * gen]), np.hstack([imp, qi * imp])])
+            ya = np.concatenate([np.ones(len(gen)), np.zeros(len(imp))])
+            ca = _logreg().fit(Xa, ya).coef_[0]
+            fm.adaptive_coef = {m: (float(ca[k]), float(ca[len(mods) + k])) for k, m in enumerate(mods)}
+        else:
+            fm.adaptive_coef = {m: (fm.weights[m], 0.0) for m in mods}
         for rule in SCORE_RULES:
             qg = qi = None
-            if rule == "quality" and dev_quality:
+            if rule in ("quality", "adaptive") and dev_quality:
                 qg = {m: dev_quality[m][0] for m in mods}
                 qi = {m: dev_quality[m][1] for m in mods}
             fg = fm.combine({m: llr[m][0] for m in mods}, rule, qg)
@@ -130,9 +150,14 @@ class FusionModel:
             raise ValueError(f"unknown score rule {rule!r}")
         out = 0.0
         for m, s in llr.items():
+            q = np.clip(quality[m], 0.0, 1.0) if (quality is not None and m in quality) else 1.0
+            if rule == "adaptive":
+                a, b = self.adaptive_coef.get(m, (1.0, 0.0))
+                out = out + (a + b * q) * s
+                continue
             w = 1.0 if rule == "sum" else self.weights.get(m, 1.0)
-            if rule == "quality" and quality is not None and m in quality:
-                w = w * np.clip(quality[m], 0.0, 1.0)
+            if rule == "quality":
+                w = w * q
             out = out + w * s
         return np.asarray(out, dtype=np.float64)
 
@@ -146,6 +171,11 @@ class FusionModel:
         if len(llr) == 1:
             (m, s), = llr.items()
             return s >= getattr(self.modalities[m].thresholds, op)
+        if rule == "sum_floor":
+            ok = self.combine(llr, "sum") >= getattr(self.fused_thresholds["sum"], op)
+            for m, v in llr.items():
+                ok &= v >= self.floors.get(m, -np.inf)
+            return ok
         if rule in DECISION_RULES:
             dec = [llr[m] >= getattr(self.modalities[m].thresholds, op) for m in llr]
             return np.logical_and.reduce(dec) if rule == "and" else np.logical_or.reduce(dec)

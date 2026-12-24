@@ -23,7 +23,13 @@ def _enroll_ecg(b: ProtocolBuilder, views, fset: str) -> dict[str, np.ndarray]:
 
 
 def _enroll_eeg(b: ProtocolBuilder, views) -> dict[str, np.ndarray]:
-    return {u: b.eeg.sessions[(b.pairing[u], 0)].features for u in views.enrollment}
+    """EEG enrollment: every epoch of the EEG recording that goes with the ECG enrollment recording
+    (aligned corpus) or of session 0 (standalone-style corpus)."""
+    out = {}
+    for u, att in views.enrollment.items():
+        slot = att[0].eeg_session if att and b.eeg.aligned is not None else 0
+        out[u] = b.eeg.sessions[(b.pairing[u], slot)].features
+    return out
 
 
 def _probes(pb: ProtocolBuilder, split: Split, part: str):
@@ -90,7 +96,8 @@ def run_feature_fusion(b: ProtocolBuilder, split: Split, verifier: str, fset: st
         probes = _probes(pb, split, part)
         enroll = {}
         for u, att in views.enrollment.items():
-            eeg_enr = [b.eeg.sessions[(b.pairing[u], 0)].features[[a.eeg_epoch]] for a in att]
+            eeg_enr = [b.eeg.sessions[(b.pairing[u], a.eeg_session if b.eeg.aligned is not None else 0)].features[[a.eeg_epoch]]
+                       for a in att]
             enroll[u] = _attempt_vectors(b, att, fset, eeg_samples=eeg_enr)
         Xp = _attempt_vectors(pb, probes, fset)
         if permute_eeg is not None and part == "eval":
@@ -104,6 +111,34 @@ def dev_impostors(ss: ScoreSet) -> np.ndarray:
     return np.concatenate([ss.values("enrolled_impostor"), ss.values("unknown_impostor")])
 
 
+N_BOOT = 300
+
+
+def person_stats(g, i, og, oi, n_boot: int = N_BOOT, seed: int = 0) -> dict:
+    """Person-balanced EER (every person weighs the same) with a person-level bootstrap 95% CI."""
+    wg, wi = metrics.balance_weights(og), metrics.balance_weights(oi)
+    f = metrics.WeightedEER(g, i)
+    e = f(wg, wi)
+    lo, hi = metrics.person_bootstrap(og, oi, lambda mg, mi: f(wg * mg, wi * mi), n_boot, seed)
+    return {"eer_balanced": e, "ci95": [lo, hi], "n_persons": int(len(set(og) | set(oi)))}
+
+
+def paired_person_delta(ga, ia, gb, ib, og, oi, n_boot: int = N_BOOT, seed: int = 0) -> dict:
+    """Person-balanced EER(a) - EER(b) on identical comparisons, with a paired person-bootstrap CI."""
+    wg, wi = metrics.balance_weights(og), metrics.balance_weights(oi)
+    fa, fb = metrics.WeightedEER(ga, ia), metrics.WeightedEER(gb, ib)
+
+    def delta(mg, mi):
+        return fa(wg * mg, wi * mi) - fb(wg * mg, wi * mi)
+
+    lo, hi = metrics.person_bootstrap(og, oi, delta, n_boot, seed)
+    return {"delta": delta(np.ones(len(og)), np.ones(len(oi))), "ci95": [lo, hi]}
+
+
+def owners_of(ss: ScoreSet, kind: str) -> np.ndarray:
+    return ss.owners[ss.pairs()[kind][0]]
+
+
 def evaluate_single(run: ModalityRun) -> dict:
     """Thresholds from dev (genuine vs all dev impostors, enrolled + never-enrolled), applied to evaluation."""
     dg, di = run.dev.values("genuine"), dev_impostors(run.dev)
@@ -111,12 +146,15 @@ def evaluate_single(run: ModalityRun) -> dict:
     ev = run.eval
     res = {"thresholds_from_dev": thr, "dev_eer": metrics.eer(dg, di)[0]}
     g = ev.values("genuine")
+    og = owners_of(ev, "genuine")
     for kind in ("enrolled_impostor", "unknown_impostor"):
         res[kind] = metrics.summarize(g, ev.values(kind), thr)
+        res[kind]["person"] = person_stats(g, ev.values(kind), og, owners_of(ev, kind))
     for cond in ("same_day", "cross_day"):
         gc = ev.values("genuine", cond)
         if len(gc):
             res[f"{cond}_vs_enrolled"] = metrics.summarize(gc, ev.values("enrolled_impostor", cond), thr)
+            res[f"{cond}_vs_unknown"] = metrics.summarize(gc, ev.values("unknown_impostor"), thr)
     return res
 
 
@@ -155,14 +193,26 @@ def evaluate_fusion(runs: dict[str, ModalityRun], ops=("eer", "far1")) -> tuple[
             dqi[m] = np.concatenate([dqi.get(m, np.zeros(0)), q_[m]])
     fm = FusionModel.fit({m: (dg[m], di[m]) for m in runs}, {m: (dqg[m], dqi[m]) for m in dqg})
     res = {"weights": fm.weights}
-    eg, qg, _ = fusion_inputs(runs, "eval", "genuine")
+    eg, qg, rg = fusion_inputs(runs, "eval", "genuine")
+    first = next(iter(runs.values())).eval
+    og = first.owners[rg]
+    cond_g = first.condition[rg]
+    res["_scores"] = {}
     for kind in ("enrolled_impostor", "unknown_impostor"):
-        ei, qi, _ = fusion_inputs(runs, "eval", kind)
+        ei, qi, ri = fusion_inputs(runs, "eval", kind)
+        oi = first.owners[ri]
         lg, li = fm.to_llr(eg), fm.to_llr(ei)
+        res["_scores"][kind] = {"owners": (og, oi), "single": {m: (lg[m], li[m]) for m in lg}}
         for rule in SCORE_RULES:
             sg, si = fm.combine(lg, rule, qg), fm.combine(li, rule, qi)
             thr = {op: getattr(fm.fused_thresholds[rule], op) for op in ops}
             res.setdefault(rule, {})[kind] = metrics.summarize(sg, si, thr)
+            res[rule][kind]["person"] = person_stats(sg, si, og, oi)
+            res["_scores"][kind][rule] = (sg, si)
+            if kind == "unknown_impostor":
+                for cond in ("same_day", "cross_day"):
+                    if np.any(cond_g == cond):
+                        res[rule][f"{cond}_vs_unknown"] = metrics.summarize(sg[cond_g == cond], si, thr)
         for rule in DECISION_RULES:
             d = {}
             for op in ops:
@@ -170,6 +220,8 @@ def evaluate_fusion(runs: dict[str, ModalityRun], ops=("eer", "far1")) -> tuple[
                 acc_i = fm.decide(ei, rule, op)
                 d[f"op_{op}"] = metrics.OperatingPoint(float("nan"), float(np.mean(acc_i)), float(1 - np.mean(acc_g)),
                                                        len(acc_g), len(acc_i)).to_dict()
+                if kind == "unknown_impostor" and np.any(cond_g == "cross_day"):
+                    d[f"frr_cross_day@{op}"] = float(1 - np.mean(acc_g[cond_g == "cross_day"]))
             res.setdefault(rule, {})[kind] = d
     return res, fm
 

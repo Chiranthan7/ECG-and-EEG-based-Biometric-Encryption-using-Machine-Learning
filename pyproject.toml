@@ -1,13 +1,14 @@
 [build-system]
-requires = ["setuptools>=68", "wheel"]
+requires = ["setuptools>=77", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "ecgauth"
-version = "2.0.0"
+version = "2.1.0"
 description = "Research prototype: multimodal ECG + EEG biometric verification (real ECG, synthetic EEG) with open-set evaluation, fusion, robustness and security analysis."
 readme = "README.md"
-license = { text = "MIT" }
+license = "MIT"
+license-files = ["LICENSE"]
 requires-python = ">=3.11"
 authors = [
   { name = "C M Chiranthan Gowda" },

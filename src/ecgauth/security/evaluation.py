@@ -1,8 +1,10 @@
-"""Security evaluation (S1-S4); results go to ``experiments/results/security.json``.
+"""Security evaluation (S1-S8); results go to ``experiments/results/security.json``.
 
-S1  Enrollment-replay detection on real ECG (ECG-ID) and synthetic EEG: detection rate
-    for re-encoded copies of the enrollment recording, false-flag rate for fresh
-    genuine recordings.
+S1  Duplicate detection of the *enrollment recording* on real ECG (ECG-ID) and synthetic EEG:
+    detection rate for a near-lossless re-encoded copy (0.5 uV noise) of the enrollment
+    recording, false-flag rate for fresh genuine recordings. This measures duplicate-file
+    detection only - not detection of replayed (previously captured) recordings and not
+    liveness; see S5 for how easily it is evaded.
 S2  Vault tamper matrix: every ciphertext/nonce/tag/wrapped-key byte class modified,
     records swapped between users, wrong passphrase - all must fail closed.
 S3  Recording manipulation and perturbation of a victim's genuine ECG against the
@@ -11,8 +13,14 @@ S3  Recording manipulation and perturbation of a victim's genuine ECG against th
 S4  Operating-point trade-off: FAR/FRR at the EER and FAR<=1% thresholds (the threshold
     is a security parameter, not a constant).
 
-Replay of a *different* recording of the victim and live presentation attacks cannot be
-evaluated with offline files and are documented as out of scope.
+S5  Scope/evasion of the duplicate detector (security/attacks.py).
+S6  Cross-modal attack matrix - computed in experiments E7 (results.json).
+S7  Heartbeat splicing: mechanism and measured defences (security/attacks.py).
+S8  Template substitution against plaintext vs sealed template stores (security/attacks.py).
+
+Replay of a *different* recording of the victim is accepted at the genuine rate (it *is* a
+genuine recording); offline files cannot distinguish it from a live one. Live presentation
+attacks need hardware and are out of scope.
 """
 
 from __future__ import annotations
@@ -194,9 +202,19 @@ def run_security_evaluation(ecgid_root: str | Path = "data/raw/ecgiddb", out: st
     log.info("S1/S2 done")
     res["S3_manipulation"] = s3_manipulation(ecgid_root, final["feature_set"], final["verifier"])
     log.info("S3 done")
+    from .attacks import s5_duplicate_detector_scope, s7_splicing, s8_template_substitution
+
+    res["S5_duplicate_detector_scope"] = s5_duplicate_detector_scope(ecgid_root)
+    log.info("S5 done")
+    res["S7_splicing_defences"] = s7_splicing(ecgid_root)
+    log.info("S7 done")
+    if artifacts and Path(artifacts).exists():
+        res["S8_template_substitution"] = s8_template_substitution(artifacts, Path(artifacts).parent.parent / "demo_samples")
+        log.info("S8 done")
     if Path(results).exists():
         res["S4_operating_points"] = s4_operating_points(results)
-    res["out_of_scope"] = ["replay of a different recording of the victim (needs live acquisition / challenge-response)",
+    res["out_of_scope"] = ["liveness: distinguishing a replayed recording of the victim from a live one "
+                           "(needs live acquisition with challenge-response or presentation-attack detection)",
                            "hardware presentation attacks (waveform generators, e.g. Eberz et al. NDSS 2017)",
                            "template inversion and hill-climbing on the score API",
                            "side channels and compromise of the host running the vault"]

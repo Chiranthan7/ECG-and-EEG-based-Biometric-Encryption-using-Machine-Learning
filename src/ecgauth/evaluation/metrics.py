@@ -132,3 +132,84 @@ def summarize(genuine: np.ndarray, impostor: np.ndarray, thresholds: dict[str, f
         far, frr = far_frr(genuine, impostor, thr)
         out[f"op_{name}"] = OperatingPoint(thr, far, frr, len(genuine), len(impostor)).to_dict()
     return out
+
+
+# ---------------------------------------------------------------- person-level statistics
+class WeightedEER:
+    """EER with per-comparison weights. Scores are sorted once, so evaluating many weight vectors
+    (person bootstrap) costs O(n) each."""
+
+    def __init__(self, genuine: np.ndarray, impostor: np.ndarray):
+        g, i = np.asarray(genuine, float), np.asarray(impostor, float)
+        s = np.concatenate([g, i])
+        self.ng = len(g)
+        self.order = np.argsort(-s, kind="stable")
+        ss = s[self.order]
+        self.is_gen = (self.order < self.ng).astype(float)
+        self.last = np.r_[ss[1:] != ss[:-1], True]             # last element of each tied group
+
+    def __call__(self, w_gen: np.ndarray, w_imp: np.ndarray) -> float:
+        w = np.concatenate([np.asarray(w_gen, float), np.asarray(w_imp, float)])[self.order]
+        wg_tot, wi_tot = float(np.sum(w * self.is_gen)), float(np.sum(w * (1 - self.is_gen)))
+        if wg_tot <= 0 or wi_tot <= 0:
+            return float("nan")
+        far = np.r_[0.0, np.cumsum(w * (1 - self.is_gen))[self.last] / wi_tot]     # accept s >= t
+        frr = np.r_[1.0, 1.0 - np.cumsum(w * self.is_gen)[self.last] / wg_tot]
+        d = far - frr                                           # increasing from -1 to +1
+        j = int(np.argmax(d >= 0))
+        if j == 0:
+            return float((far[0] + frr[0]) / 2)
+        a = d[j - 1] / (d[j - 1] - d[j]) if d[j - 1] != d[j] else 0.5
+        return float((1 - a) * (far[j - 1] + frr[j - 1]) / 2 + a * (far[j] + frr[j]) / 2)
+
+
+def weighted_eer(genuine: np.ndarray, impostor: np.ndarray, w_gen: np.ndarray, w_imp: np.ndarray) -> float:
+    """EER with comparison weights (e.g. so that every person counts equally)."""
+    return WeightedEER(genuine, impostor)(w_gen, w_imp)
+
+
+def balance_weights(owners: np.ndarray) -> np.ndarray:
+    """1 / (number of comparisons of the same person): every person contributes total weight 1."""
+    _, inv, cnt = np.unique(owners, return_inverse=True, return_counts=True)
+    return 1.0 / cnt[inv]
+
+
+def person_bootstrap(genuine_owner: np.ndarray, impostor_owner: np.ndarray, statistic, n_boot: int = 500,
+                     seed: int = 0, level: float = 0.95) -> tuple[float, float]:
+    """Percentile CI of ``statistic(w_gen, w_imp)`` under resampling of *persons* (the probe owner of each
+    comparison) with replacement. Genuine owners and impostor owners are resampled independently but
+    jointly across the two arrays, so a person who appears in both keeps one multiplicity."""
+    rng = np.random.default_rng(seed)
+    persons = np.unique(np.concatenate([genuine_owner, impostor_owner]))
+    idx = {p: k for k, p in enumerate(persons)}
+    gi = np.array([idx[p] for p in genuine_owner])
+    ii = np.array([idx[p] for p in impostor_owner])
+    vals = []
+    for _ in range(n_boot):
+        mult = np.bincount(rng.integers(0, len(persons), len(persons)), minlength=len(persons)).astype(float)
+        vals.append(statistic(mult[gi], mult[ii]))
+    a = (1 - level) / 2
+    vals = np.asarray(vals, float)
+    vals = vals[np.isfinite(vals)]
+    return (float(np.quantile(vals, a)), float(np.quantile(vals, 1 - a))) if len(vals) else (float("nan"), float("nan"))
+
+
+def corrected_resampled_ttest(d: np.ndarray, n_train: int, n_test: int, level: float = 0.95) -> dict:
+    """Nadeau & Bengio (2003) corrected resampled t-test for J paired differences from repeated
+    random splits that share data: Var(mean d) ~ (1/J + n_test/n_train) * s^2 instead of s^2 / J.
+
+    The naive t-test / Wilcoxon over overlapping splits treats them as independent and is
+    anti-conservative. Here the unit is the person, so n_train / n_test count persons."""
+    d = np.asarray(d, float)
+    d = d[np.isfinite(d)]
+    J = len(d)
+    if J < 2:
+        return {"mean": float(d.mean()) if J else float("nan"), "ci95": [float("nan")] * 2, "p": float("nan"), "n": J}
+    m, s2 = float(d.mean()), float(d.var(ddof=1))
+    se = sqrt((1.0 / J + n_test / n_train) * s2)
+    if se == 0:
+        return {"mean": m, "ci95": [m, m], "p": 0.0 if m != 0 else 1.0, "n": J}
+    t = m / se
+    h = stats.t.ppf(0.5 + level / 2, J - 1) * se
+    return {"mean": m, "ci95": [m - h, m + h], "p": float(2 * stats.t.sf(abs(t), J - 1)), "n": J,
+            "wins": int(np.sum(d < 0)), "losses": int(np.sum(d > 0))}

@@ -27,13 +27,20 @@ attempts pass. On success the vault releases the stored secret (AES-256-GCM).
 
 **What this is not.** The secret's key is stored by the system and *released* after
 verification; it is not derived from your signals. An uploaded file cannot prove that a
-live person is present, so replay of a *different* recording of the same person cannot be
-detected (only re-submission of the enrollment recording is). Not for real security use.
+live person is present. The duplicate check only rejects files that are (near-)identical to
+the enrollment recording or to a previously accepted submission; a different recording of the
+same person, or a copy resampled by 1 %, passes it. Splicing a victim's heartbeats with an
+attacker's is partly accepted (see the project's security report). Not for real security use.
+
+**Where your data goes.** Everything runs locally. Raw recordings are not stored; templates and
+duplicate-check fingerprints are stored encrypted (AES-256-GCM) in the data directory.
 """
 
 
 def _fmt_decision(d) -> str:
     lines = [f"### {'🔓 UNLOCKED' if d.accepted else '🔒 LOCKED'} — user `{d.user_id}`, mode `{d.mode}`", ""]
+    if d.reason:
+        lines += [f"**{d.reason}**", ""]
     if d.attempts:
         lines.append(f"- Attempts accepted: **{d.attempts_accepted} / {d.attempts}** (more than half required)")
     if d.mean_llr:
@@ -47,7 +54,9 @@ def _fmt_decision(d) -> str:
             lines.append(f"- EEG quality: {q['clean_epochs']}/{q['epochs']} clean epochs, median RMS {q['median_rms_uv']:.1f} µV")
     for m, r in d.replay.items():
         if r.get("flagged"):
-            lines.append(f"- ⚠️ {m.upper()} replay check: {r['reason']}")
+            lines.append(f"- ⚠️ {m.upper()} duplicate check: {r['reason']}")
+    for w in d.warnings:
+        lines.append(f"- ⚠️ Quality: {w}")
     for n in d.notes:
         lines.append(f"- {n}")
     if d.accepted:
@@ -71,8 +80,11 @@ def build_ui(service: AuthService):
             q.append(f"ECG {r['quality']['ecg']['beats_accepted']} clean beats")
         if "eeg" in r["quality"]:
             q.append(f"EEG {r['quality']['eeg']['clean_epochs']} clean epochs")
-        return (f"✅ Enrolled `{r['user_id']}` with {', '.join(m.upper() for m in r['modalities'])} "
-                f"({'; '.join(q)}). Secret locked: {'yes' if r['secret_locked'] else 'no'}.")
+        msg = (f"✅ Enrolled `{r['user_id']}` with {', '.join(m.upper() for m in r['modalities'])} "
+               f"({'; '.join(q)}). Secret locked: {'yes' if r['secret_locked'] else 'no'}.")
+        if r.get("warnings"):
+            msg += "\n\n" + "\n".join(f"- ⚠️ {w} Consider enrolling with a cleaner recording." for w in r["warnings"])
+        return msg
 
     def do_verify(uid, mode, ecg, eeg):
         try:
@@ -87,8 +99,10 @@ def build_ui(service: AuthService):
         us = service.users()
         if not us:
             return "No users enrolled yet."
-        return "\n".join(f"- `{u['user_id']}`: {', '.join(m.upper() for m in u['modalities'])}; secret: "
-                         f"{'yes' if u['secret_locked'] else 'no'}; enrolled {u['created']}" for u in us)
+        return "\n".join(f"- `{u['user_id']}`: " + ("🛑 stored template failed authentication (re-enroll)" if u.get("tampered")
+                                                    else f"{', '.join(m.upper() for m in u['modalities'])}; secret: "
+                                                         f"{'yes' if u['secret_locked'] else 'no'}; enrolled {u['created']}")
+                         for u in us)
 
     with gr.Blocks(title="ECG + EEG biometric verification (research prototype)") as demo:
         gr.Markdown("# ECG + EEG biometric verification — research prototype\n"

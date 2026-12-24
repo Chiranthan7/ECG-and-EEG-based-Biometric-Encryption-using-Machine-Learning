@@ -6,11 +6,18 @@ E1  ECG baseline: feature-set x verifier grid, dev-based model selection, same-/
     beats-per-attempt sweep, per-user EER, legacy v1 baseline.          (Track A)
 E2  EEG baseline: verifiers x identity scenarios A-D, feature-group ablation.  (Track B)
 E3  Multimodal fusion for scenarios A-D (E8-E11): ECG-only, EEG-only, feature-,
-    score- and decision-level fusion, EEG-permutation ablation, paired tests.  (Track C)
+    score- (sum, weighted, quality, adaptive) and decision-level (AND, OR, sum+floor)
+    fusion, EEG-permutation ablation, paired tests (naive and corrected for overlapping
+    splits), same-day / cross-day breakdown.  (Track C)
 E4  ECG robustness: noise, gain, baseline wander, mains on probes.      (Track A)
 E5  EEG robustness: sensor noise and artefact rate on probes.           (Track B)
 E6  Fusion robustness: degraded / missing modalities.                   (Track C)
 E7  Cross-modal attacks: stolen ECG, stolen EEG, both stolen, zero effort. (Track C)
+
+Track C uses one synthetic EEG recording per ECG recording, each its own EEG session
+(``build_aligned_eeg_corpus``, session_mode="independent"): no EEG epoch is shared between
+ECG recordings and enrollment/probe EEG never share session-level parameters, so EEG
+identity comes only from lambda (see docs/methodology.md, Stage-2 corrections).
 
 Every threshold, calibration, fusion weight and model choice is fitted on development
 subjects only; evaluation subjects are never used for tuning. All results are written
@@ -25,12 +32,12 @@ from pathlib import Path
 
 import numpy as np
 
-from ..evaluation.metrics import mean_ci, paired_comparison
+from ..evaluation.metrics import corrected_resampled_ttest, mean_ci, paired_comparison
 from ..features import eeg as eeg_features
 from ..synthetic_eeg import montage
 from ..utils.io import deep_update, load_yaml, write_json
 from ..utils.logging import get_logger
-from .data import build_degraded_ecg_corpus, build_ecg_corpus, build_eeg_corpus
+from .data import build_aligned_eeg_corpus, build_degraded_ecg_corpus, build_ecg_corpus, build_eeg_corpus
 from .pipeline import (
     cross_modal_attacks,
     evaluate_fusion,
@@ -61,6 +68,11 @@ DEFAULTS = {
 }
 
 KEYS = [("enrolled_impostor", "eer"), ("unknown_impostor", "eer"), ("enrolled_impostor", "auc")]
+RULES = ("sum", "weighted", "quality", "adaptive", "and", "or", "sum_floor")
+
+
+def _method(rule: str) -> str:
+    return f"score_{rule}" if rule in ("sum", "weighted", "quality", "adaptive") else f"decision_{rule}"
 
 
 def _flat(res: dict) -> dict:
@@ -79,6 +91,14 @@ def _flat(res: dict) -> dict:
     for cond in ("same_day", "cross_day"):
         if f"{cond}_vs_enrolled" in res:
             out[f"eer_{cond}"] = res[f"{cond}_vs_enrolled"]["eer"]
+        if f"{cond}_vs_unknown" in res:
+            out[f"eer_unk_{cond}"] = res[f"{cond}_vs_unknown"]["eer"]
+    for kind, tag in (("unknown_impostor", "unk"), ("enrolled_impostor", "enr")):
+        if "person" in res.get(kind, {}):
+            out[f"eer_{tag}_bal"] = res[kind]["person"]["eer_balanced"]
+    for op in ("eer", "far1"):
+        if f"frr_cross_day@{op}" in res.get("unknown_impostor", {}):
+            out[f"frr_cross_day@{op}"] = res["unknown_impostor"][f"frr_cross_day@{op}"]
     if "dev_eer" in res:
         out["dev_eer"] = res["dev_eer"]
     return out
@@ -107,6 +127,7 @@ class Runner:
         self.out.mkdir(parents=True, exist_ok=True)
         self.results: dict = {"config": self.cfg, "timing": {}}
         self._eeg_cache: dict = {}
+        self._aligned_cache: dict = {}
 
     # ------------------------------------------------------------------ data
     def ecg_corpus(self):
@@ -129,6 +150,18 @@ class Runner:
             e = self.cfg["eeg"]
             self._eeg_cache[key] = build_eeg_corpus(scenario, seed, e["n_subjects"], e["n_sessions"], e["epoch_s"], **over)
         return self._eeg_cache[key]
+
+    def aligned_eeg(self, corpus, scenario: str, seed: int, **over):
+        key = (scenario, seed, tuple(sorted(over.items())))
+        if key not in self._aligned_cache:
+            self._aligned_cache = {k: v for k, v in self._aligned_cache.items() if k[1] == seed}   # bound memory
+            self._aligned_cache[key] = build_aligned_eeg_corpus(corpus, scenario, seed=seed, pairing_seed=seed,
+                                                                epoch_s=self.cfg["eeg"]["epoch_s"], **over)
+        return self._aligned_cache[key]
+
+    def _split_sizes(self, splits):
+        sp = splits[0]
+        return len(sp.dev_fit) + len(sp.dev_cal) + len(sp.dev_unknown), len(sp.enrolled) + len(sp.unknown)
 
     def save(self):
         write_json(self.out / "results.json", self.results)
@@ -237,12 +270,13 @@ class Runner:
     # ------------------------------------------------------------------ E3 (E8-E11)
     def _fusion_split(self, corpus, sp, scenario, eeg_over=None, ecg_probe_corpus=None, eeg_probe_over=None):
         c = self.cfg
-        eeg = self.eeg_corpus(scenario, sp.seed, **(eeg_over or {}))
-        b = ProtocolBuilder(corpus, c["k_beats"], eeg, pairing_seed=sp.seed)
+        eeg = self.aligned_eeg(corpus, scenario, sp.seed, **(eeg_over or {}))
+        b = ProtocolBuilder(corpus, c["k_beats"], eeg)
         pb = None
         if ecg_probe_corpus is not None or eeg_probe_over:
-            peeg = self.eeg_corpus(scenario, sp.seed, **(eeg_probe_over or {}))
-            pb = ProtocolBuilder(ecg_probe_corpus or corpus, c["k_beats"], peeg, pairing_seed=sp.seed)
+            # same seed: the degraded EEG is the same signal with more noise / artefacts
+            peeg = self.aligned_eeg(corpus, scenario, sp.seed, **(eeg_probe_over or {}))
+            pb = ProtocolBuilder(ecg_probe_corpus or corpus, c["k_beats"], peeg)
         fe = self.final_ecg
         runs = {"ecg": run_ecg(b, sp, fe["verifier"], fe["feature_set"], pb), "eeg": run_eeg(b, sp, self.final_eeg, pb)}
         return b, pb, runs
@@ -263,20 +297,26 @@ class Runner:
                 rows.append({**base, "method": "eeg_only", **_flat(single["eeg"])})
                 rows.append({**base, "method": "feature_level", **_flat(feat)})
                 rows.append({**base, "method": "feature_level_eeg_permuted", **_flat(feat_perm)})
-                for rule in ("sum", "weighted", "quality", "and", "or"):
-                    rows.append({**base, "method": f"score_{rule}" if rule in ("sum", "weighted", "quality") else f"decision_{rule}",
-                                 **_flat(fus[rule])})
+                for rule in RULES:
+                    rows.append({**base, "method": _method(rule), **_flat(fus[rule])})
                 weights.append({**base, "w_ecg": fus["weights"]["ecg"], "w_eeg": fus["weights"]["eeg"],
                                 "eeg_informative": float(fm.modalities["eeg"].calibrator.informative)})
             log.info("E3 scenario %s done", sc)
-            for metric in ("eer_unk", "eer_enr"):
-                for other in ("ecg_only", "eeg_only"):
-                    a = [r[metric] for r in rows if r["scenario"] == sc and r["method"] == "score_sum"]
-                    o = [r[metric] for r in rows if r["scenario"] == sc and r["method"] == other]
-                    stats[f"{sc}:score_sum_vs_{other}:{metric}"] = paired_comparison(a, o)
-                a = [r[metric] for r in rows if r["scenario"] == sc and r["method"] == "feature_level"]
-                o = [r[metric] for r in rows if r["scenario"] == sc and r["method"] == "feature_level_eeg_permuted"]
-                stats[f"{sc}:feature_level_vs_eeg_permuted:{metric}"] = paired_comparison(a, o)
+            n_tr, n_te = self._split_sizes(splits)
+
+            def test(a_m, b_m, metric, sc=sc, n_tr=n_tr, n_te=n_te):
+                a = [r[metric] for r in rows if r["scenario"] == sc and r["method"] == a_m]
+                o = [r[metric] for r in rows if r["scenario"] == sc and r["method"] == b_m]
+                out = paired_comparison(a, o)
+                out["corrected"] = corrected_resampled_ttest(np.array(a) - np.array(o), n_tr, n_te)
+                return out
+
+            for metric in ("eer_unk", "eer_enr", "eer_unk_bal", "eer_unk_cross_day", "eer_unk_same_day"):
+                for meth in ("score_sum", "score_weighted", "score_quality", "score_adaptive", "feature_level"):
+                    for other in ("ecg_only", "eeg_only"):
+                        stats[f"{sc}:{meth}_vs_{other}:{metric}"] = test(meth, other, metric)
+                stats[f"{sc}:feature_level_vs_eeg_permuted:{metric}"] = test("feature_level", "feature_level_eeg_permuted",
+                                                                             metric)
         self.results["E3_fusion"] = {"table": _aggregate(rows, ("scenario", "method")), "per_split": rows,
                                      "weights": _aggregate(weights, ("scenario",)), "paired_tests": stats,
                                      "ecg_config": self.final_ecg, "eeg_verifier": self.final_eeg}
@@ -346,9 +386,8 @@ class Runner:
                 base = {"split": sp.seed, "condition": name}
                 for m in runs:
                     rows.append({**base, "method": f"{m}_only", **_flat(evaluate_single(runs[m]))})
-                for rule in ("sum", "weighted", "quality", "and", "or"):
-                    rows.append({**base, "method": f"score_{rule}" if rule in ("sum", "weighted", "quality") else f"decision_{rule}",
-                                 **_flat(fus[rule])})
+                for rule in RULES:
+                    rows.append({**base, "method": _method(rule), **_flat(fus[rule])})
                 if name == "clean":
                     for missing, keep in (("eeg_missing", "ecg"), ("ecg_missing", "eeg")):
                         ev = runs[keep].eval

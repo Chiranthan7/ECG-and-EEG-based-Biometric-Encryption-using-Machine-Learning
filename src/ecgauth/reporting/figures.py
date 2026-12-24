@@ -20,12 +20,14 @@ from ..utils.logging import get_logger  # noqa: E402
 
 log = get_logger(__name__)
 
-PALETTE = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2", "#ec4647"]
+PALETTE = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2", "#ec4647", "#8a6d3b", "#4d4d4d"]
 TEXT, MUTED, GRID = "#191919", "#666666", "#e3e3e3"
-METHODS = ["ecg_only", "eeg_only", "feature_level", "score_sum", "score_weighted", "score_quality", "decision_and", "decision_or"]
+METHODS = ["ecg_only", "eeg_only", "feature_level", "score_sum", "score_weighted", "score_quality", "decision_and", "decision_or",
+           "score_adaptive", "decision_sum_floor"]
 METHOD_LABEL = {"ecg_only": "ECG only", "eeg_only": "EEG only", "feature_level": "Feature-level", "score_sum": "Score sum",
                 "score_weighted": "Score weighted", "score_quality": "Score quality-weighted", "decision_and": "Decision AND",
-                "decision_or": "Decision OR", "feature_level_eeg_permuted": "Feature-level, EEG permuted"}
+                "decision_or": "Decision OR", "feature_level_eeg_permuted": "Feature-level, EEG permuted",
+                "score_adaptive": "Score adaptive (quality-dependent)", "decision_sum_floor": "Sum + per-modality floor"}
 METHOD_COLOR = dict(zip(METHODS, PALETTE, strict=True))
 VERIFIERS = ["correlation", "zscore", "knn", "lda", "rf"]
 VER_COLOR = dict(zip(VERIFIERS, PALETTE, strict=False))
@@ -333,7 +335,7 @@ def fig_fusion(r: dict, out: Path):
         ax.set_title(f"Scenario {SCEN_LABEL[s]}")
         ax.set_xlabel("EER vs never-enrolled")
         ax.set_xlim(0, 0.55 if s == "A" else max(0.3, ax.get_xlim()[1]))
-    fig.suptitle("Track C (real ECG + synthetic EEG, chimeric): does fusion help?  Decision rules: half total error "
+    fig.suptitle("Track C (real ECG + synthetic EEG, chimeric, independent EEG sessions): does fusion help?  Decision rules: half total error "
                  "(FAR+FRR)/2 at the development threshold", x=0.01, ha="left", fontsize=9.5, color=MUTED)
     fig.tight_layout()
     _save(fig, out, "fusion_comparison.png")
@@ -404,12 +406,13 @@ def fig_attacks(r: dict, out: Path):
     attacks = ["zero_effort", "stolen_eeg", "stolen_ecg", "both_stolen"]
     systems = [("ecg_only_eer", "ECG only", METHOD_COLOR["ecg_only"]), ("eeg_only_eer", "EEG only", METHOD_COLOR["eeg_only"]),
                ("sum_eer", "Score sum", METHOD_COLOR["score_sum"]), ("weighted_eer", "Score weighted", METHOD_COLOR["score_weighted"]),
-               ("and_eer", "Decision AND", METHOD_COLOR["decision_and"]), ("or_eer", "Decision OR", METHOD_COLOR["decision_or"])]
+               ("and_eer", "Decision AND", METHOD_COLOR["decision_and"]), ("or_eer", "Decision OR", METHOD_COLOR["decision_or"]),
+               ("sum_floor_eer", "Sum + floor", METHOD_COLOR["decision_sum_floor"])]
     fig, axes = plt.subplots(1, len(scen), figsize=(6.4 * len(scen), 4.0), sharey=True)
     for ax, s in zip(np.atleast_1d(axes), scen, strict=True):
         for j, (key, lab, col) in enumerate(systems):
             vals = [_m(next(x for x in t if x["scenario"] == s and x["attack"] == a), key)[0] for a in attacks]
-            ax.bar(np.arange(4) + (j - 2.5) * 0.13, vals, 0.12, color=col, label=lab)
+            ax.bar(np.arange(4) + (j - 3) * 0.12, vals, 0.11, color=col, label=lab)
         ax.set_xticks(range(4), ["zero effort", "stolen EEG\n(+attacker ECG)", "stolen ECG\n(+attacker EEG)", "both stolen\n(replay)"])
         ax.set_title(f"Scenario {SCEN_LABEL[s]}: attack acceptance at dev threshold")
         ax.set_ylim(0, 1.05)
@@ -488,3 +491,6 @@ def make_all(results_dir: str | Path = "experiments/results", out_dir: str | Pat
         fig_robustness(r, out)
     if "E7_attacks" in r:
         fig_attacks(r, out)
+    from .figures_stage2 import make_stage2
+
+    make_stage2(rd, out)

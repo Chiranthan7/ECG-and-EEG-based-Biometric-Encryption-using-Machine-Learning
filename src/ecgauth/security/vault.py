@@ -27,6 +27,18 @@ Cryptographic details
 * scrypt (N=2^15, r=8, p=1) with a random 16-byte salt stored in the vault header.
 * Any authentication failure raises :class:`VaultTamperError`; plaintext is never returned
   from a ciphertext that fails verification.
+* :meth:`Vault.sealer` derives purpose-specific subkeys from the KEK with HKDF-SHA256
+  (e.g. for the template store), so templates are encrypted and authenticated at rest and
+  bound to their user ID: a template file copied onto another user fails authentication.
+
+Key management
+--------------
+* Passphrase mode (``ECGAUTH_VAULT_PASSPHRASE``): the KEK exists only in memory while the
+  app runs; the vault and template files alone reveal nothing. Security = passphrase strength.
+* Key-file mode (default for the demo): the KEK is a random 32-byte file stored next to the
+  vault with 0600 permissions. Anyone who can read that directory can decrypt everything;
+  this protects only against accidental disclosure of the vault file on its own.
+* There is no key rotation, HSM/TPM storage or rate limiting of verification attempts.
 """
 
 from __future__ import annotations
@@ -39,7 +51,8 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from Crypto.Cipher import AES
-from Crypto.Protocol.KDF import scrypt
+from Crypto.Hash import SHA256
+from Crypto.Protocol.KDF import HKDF, scrypt
 from Crypto.Random import get_random_bytes
 
 FORMAT = "ecgauth-vault/1"
@@ -93,6 +106,22 @@ def _open(key: bytes, box: dict, aad: bytes) -> bytes:
         raise VaultTamperError("stored data failed authentication; it was modified or the key is wrong") from e
 
 
+class Sealer:
+    """Authenticated encryption of small blobs bound to (purpose, user)."""
+
+    def __init__(self, key: bytes, purpose: str):
+        self._key, self.purpose = key, purpose
+
+    def _aad(self, user_id: str) -> bytes:
+        return f"ecgauth/{self.purpose}/v1|".encode() + user_id.encode()
+
+    def seal(self, user_id: str, plaintext: bytes) -> dict:
+        return _seal(self._key, plaintext, self._aad(user_id))
+
+    def open(self, user_id: str, box: dict) -> bytes:
+        return _open(self._key, box, self._aad(user_id))
+
+
 class Vault:
     def __init__(self, path: str | Path, kek: bytes, header: dict, records: dict):
         if len(kek) != 32:
@@ -142,6 +171,10 @@ class Vault:
             json.dump({"format": FORMAT, "header": self.header, "records": self.records}, f, indent=1)
         os.chmod(tmp, 0o600)
         os.replace(tmp, self.path)
+
+    def sealer(self, purpose: str) -> Sealer:
+        """AES-256-GCM sealer with a subkey HKDF(KEK, info="ecgauth/<purpose>/v1")."""
+        return Sealer(HKDF(self._kek, 32, b"ecgauth-subkey", SHA256, context=f"ecgauth/{purpose}/v1".encode()), purpose)
 
     # ------------------------------------------------------------------ operations
     def lock(self, user_id: str, secret: str | bytes) -> None:
