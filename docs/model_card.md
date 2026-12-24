@@ -32,7 +32,7 @@ were never better).
 * Errors concentrate in a few users; the global threshold suits most users and fails a few.
 * Cross-day performance is estimated on 20 persons only.
 * A single 20-s enrollment recording; no template update (a second same-day recording did not help, see results_stage2.md).
-* Heartbeat splicing: averaging beats tolerates attacker beats (3 of 5 accepted ~40%); min-of-beats scoring would mitigate it.
+* Heartbeat splicing: the default mean-of-beats score tolerates attacker beats (3 of 5 accepted ~35-39%); the operator-selected hardened profile (min of beats) reduces this to ~8% at a measured cost to genuine users ([security_profiles.md](security_profiles.md)).
 * Fusion trusts the EEG channel: a broken/misaligned EEG stream makes fusion worse than ECG alone (Stage 2 permuted-EEG control).
 * Never-enrolled persons who resemble a user can pass at the EER operating point; the
   FAR ≤ 1% operating point trades this for many more false rejections.

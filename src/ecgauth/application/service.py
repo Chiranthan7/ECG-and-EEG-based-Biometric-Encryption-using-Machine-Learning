@@ -11,6 +11,17 @@ sessions against a threshold calibrated for something else.)
 Every decision also reports signal quality, per-modality evidence, the duplicate-submission
 check and a plain-language reason, so a user can see *why* it was made.
 
+Security profiles (fixed by the operator at start-up, never chosen by the claimant)
+---------------------------------------------------------------------------------
+``standard``  mean-of-beats ECG attempt scoring (the rule behind every published number); the
+              decision shows the per-modality evidence (LLRs) for transparency.
+``hardened``  min-of-beats ECG scoring with its own calibration (every beat must match: blocks
+              heartbeat splicing at a measured cost in genuine rejections, see docs/security_profiles.md);
+              ECG uploads with < 70 % of beats passing quality control or < 3 attempts are refused;
+              numeric evidence is not shown to the claimant (no score oracle for hill-climbing);
+              enrollments cannot be replaced from the app (no unauthenticated takeover / lock-out);
+              ``LOCKOUT_FAILURES`` consecutive rejections lock the user for ``LOCKOUT_SECONDS``.
+
 Duplicate-submission check (not liveness): a probe is rejected if it is byte-identical or
 near-identical to the enrollment recording or to a previously *accepted* submission (the last
 ``HISTORY_MAX`` are kept, sealed with the templates). A different recording of the victim, or a
@@ -21,6 +32,7 @@ trivially modified copy (e.g. resampled by 1 % or with 20 dB noise), passes this
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass, field
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import numpy as np
@@ -45,6 +57,13 @@ LOW_ECG_SNR_DB = 7.0
 LOW_ECG_ACCEPT_FRACTION = 0.7
 LOW_EEG_CLEAN_FRACTION = 0.5
 SIM_THRESHOLD = {"ecg": 0.9995, "eeg": 0.99999}
+PROFILES = ("standard", "hardened")
+LOCKOUT_FAILURES = 5
+LOCKOUT_SECONDS = 300
+# hardened profile: refuse (rather than score) ECG uploads that lose many beats in quality control or yield
+# fewer than 3 attempts - typical of signal-level splices; refuses 3.5% of genuine ECG-ID recordings
+HARDENED_MIN_ACCEPT_FRACTION = 0.7
+HARDENED_MIN_ATTEMPTS = 3
 
 
 @dataclass
@@ -62,6 +81,7 @@ class Decision:
     notes: list[str] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
     reason: str = ""
+    profile: str = "standard"
     secret: str | None = None
 
     def to_dict(self) -> dict:
@@ -70,8 +90,14 @@ class Decision:
 
 class AuthService:
     def __init__(self, artifacts_path: str | Path = "artifacts/ecgauth_artifacts.joblib", data_dir: str | Path = "app_data",
-                 passphrase: str | None = None, operating_point: str = "eer", fusion_rule: str = "sum"):
+                 passphrase: str | None = None, operating_point: str = "eer", fusion_rule: str = "sum",
+                 profile: str = "standard"):
+        if profile not in PROFILES:
+            raise ValueError(f"profile must be one of {PROFILES}")
         self.art = artifacts_mod.load(artifacts_path)
+        self.profile = profile
+        prof = self.art.profile(profile)
+        self.fusion, self.ecg_scoring = prof["fusion"], prof["ecg_scoring"]
         self.data_dir = Path(data_dir)
         self.vault = Vault.open(self.data_dir / "vault.json", passphrase=passphrase)
         self.store = TemplateStore(self.data_dir / "templates", sealer=self.vault.sealer("templates"))
@@ -92,6 +118,10 @@ class AuthService:
     # ------------------------------------------------------------------ enrollment
     def enroll(self, user_id: str, ecg_file=None, eeg_file=None, secret: str | None = None, overwrite: bool = False) -> dict:
         uid = validate_user_id(user_id)
+        if self.store.exists(uid) and overwrite and self.profile == "hardened":
+            # unauthenticated replacement would let anyone lock a user out (denial of service)
+            raise InputError(f"User {uid!r} is already enrolled; the hardened profile does not allow replacing an "
+                             "enrollment from the app (the operator must delete the user first).")
         if self.store.exists(uid) and not overwrite:
             raise InputError(f"User {uid!r} is already enrolled (tick 'replace' to re-enroll).")
         if ecg_file is None and eeg_file is None:
@@ -114,6 +144,10 @@ class AuthService:
                 raise InputError(f"EEG enrollment needs at least {MIN_ENROLL_EPOCHS} clean 4-s epochs; this recording has {len(F)}.")
             rec.modalities["eeg"] = {"template": self.art.eeg_verifier.compute_template(F).tolist(), "quality": q,
                                      "fingerprint": replay.ReplayFingerprint([replay.file_digest(g.digest_bytes)], F).to_dict()}
+        if overwrite:
+            # A replaced enrollment must never inherit the previous owner's secret: otherwise anyone could
+            # re-enroll as a victim with their own signals and unlock the victim's secret (v2.0/v2.1-rc bug).
+            self.vault.delete(uid)
         if secret:
             self.vault.lock(uid, secret)
         self.store.save(rec)
@@ -135,7 +169,11 @@ class AuthService:
                              "modified. Re-enroll this user.") from e
         if rec.artifact_version != self.art.version:
             raise InputError("This user was enrolled with a different model version; please re-enroll.")
-        d = Decision(uid, mode, False)
+        if self.profile == "hardened":
+            until = rec.lockout.get("locked_until")
+            if until and datetime.fromisoformat(until) > datetime.now(UTC):
+                raise InputError(f"Too many failed attempts for {uid!r}; verification is locked until {until} (UTC).")
+        d = Decision(uid, mode, False, profile=self.profile)
         need = {"ecg": ["ecg"], "eeg": ["eeg"], "fusion": ["ecg", "eeg"]}[mode]
         for m in need:
             if m not in rec.modalities:
@@ -170,7 +208,7 @@ class AuthService:
             return d
         n = max(len(s) for s in raw.values())
         aligned = {m: np.resize(s, n) for m, s in raw.items()}      # pair attempt j of each modality (cycled)
-        fm = self.art.fusion
+        fm = self.fusion
         rule = self.rule if len(aligned) > 1 else "single"
         acc = fm.decide(aligned, self.rule, self.op)
         d.rule = rule
@@ -184,6 +222,10 @@ class AuthService:
             d.threshold_llr = float(getattr(fm.fused_thresholds[self.rule], self.op))
         d.accepted = d.attempts_accepted * 2 > d.attempts
         d.reason = _explain(d, len(aligned))
+        if self.profile == "hardened":
+            self._update_lockout(rec, d.accepted)
+            d.mean_llr, d.threshold_llr = {}, float("nan")          # no score oracle for the claimant
+            d.reason = _explain(d, len(aligned))
         if d.accepted:
             self._remember(rec, pending)
         if d.accepted and self.vault.has(uid):
@@ -199,11 +241,18 @@ class AuthService:
         k = self.art.k_beats
         if len(good) < k:
             raise InputError(f"ECG probe has only {len(good)} clean beats; at least {k} are needed.")
+        if self.profile == "hardened":
+            frac = q["beats_accepted"] / max(q["beats_detected"], 1)
+            if frac < HARDENED_MIN_ACCEPT_FRACTION or len(good) < HARDENED_MIN_ATTEMPTS * k:
+                raise InputError(f"ECG recording refused by the hardened profile: {q['beats_accepted']}/{q['beats_detected']} "
+                                 f"beats passed quality control (need {HARDENED_MIN_ACCEPT_FRACTION:.0%} and "
+                                 f"{HARDENED_MIN_ATTEMPTS * k} beats). Please record again.")
         d.replay["ecg"] = self._duplicate_check(rec, "ecg", replay.file_digest(e.digest_bytes),
                                                 ecg_features.waveform_features(good), pending)
         X = ecg_features.extract(good, self.art.ecg_feature_set)
         windows = [X[i:i + k] for i in range(0, len(X) - k + 1, k)]
         v = self.art.ecg_verifier
+        v.attempt_scoring = self.ecg_scoring
         v.templates = {rec.user_id: np.asarray(rec.modalities["ecg"]["template"])}
         return v.score(windows, [rec.user_id])[:, 0]
 
@@ -235,6 +284,16 @@ class AuthService:
                     break
         pending[m] = replay.ReplayFingerprint([digest], np.asarray(samples)).to_dict()
         return out
+
+    def _update_lockout(self, rec: UserRecord, accepted: bool) -> None:
+        if accepted:
+            rec.lockout = {}
+        else:
+            n = int(rec.lockout.get("failures", 0)) + 1
+            rec.lockout = {"failures": n}
+            if n >= LOCKOUT_FAILURES:
+                rec.lockout["locked_until"] = (datetime.now(UTC) + timedelta(seconds=LOCKOUT_SECONDS)).isoformat(timespec="seconds")
+        self.store.save(rec)
 
     def _remember(self, rec: UserRecord, pending: dict) -> None:
         """Keep fingerprints of accepted submissions so that re-submitting them is rejected."""
@@ -282,6 +341,9 @@ def quality_warnings(modality: str, q: dict) -> list[str]:
 
 def _explain(d: Decision, n_modalities: int) -> str:
     need = d.attempts // 2 + 1
+    if not d.mean_llr:                                   # hardened profile: no numeric evidence disclosed
+        verdict = "Accepted" if d.accepted else "Rejected"
+        return f"{verdict}: {d.attempts_accepted} of {d.attempts} attempts passed (at least {need} needed)."
     ev = ", ".join(f"{m.upper()} {v:+.2f}" for m, v in d.mean_llr.items())
     if d.accepted:
         return (f"Accepted: {d.attempts_accepted} of {d.attempts} attempts passed (at least {need} needed). "

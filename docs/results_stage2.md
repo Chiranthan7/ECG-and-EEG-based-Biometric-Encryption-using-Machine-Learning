@@ -249,6 +249,78 @@ Per split, paired person-bootstrap CI of the person-balanced EER difference (sco
 | C | 15.6 [12.2, 19.0] | 7.7 [6.2, 9.3] | 6.0 [4.4, 7.6] | -2.09 pp [-5.78, +1.61], p=0.233; same sign in 1/1 seeds, p<0.05 in 0 |
 | D | 8.8 [6.2, 11.4] | 5.1 [3.9, 6.4] | 3.9 [2.4, 5.4] | -4.12 pp [-10.04, +1.80], p=0.149; same sign in 1/1 seeds, p<0.05 in 0 |
 
+## Attempt scoring: mean-of-beats vs min-of-beats (security profiles)
+
+5 master seeds x 10 splits; every rule calibrated on its own development scores; identical probes and splices for every rule. Mean over splits [naive 95% CI].
+
+**ECG only (real ECG)** (%)
+
+| rule | EER | person-balanced EER | cross-day EER | FRR @EER-thr | FAR @EER-thr | FRR @FAR1-thr | FAR @FAR1-thr |
+|---|---|---|---|---|---|---|---|
+| mean | 6.9 [6.0, 7.8] | 4.8 [4.3, 5.3] | 8.0 [6.7, 9.3] | 9.2 [7.3, 11.1] | 5.9 [5.0, 6.8] | 21.3 [17.5, 25.1] | 1.4 [1.0, 1.7] |
+| min | 8.6 [7.9, 9.4] | 7.2 [6.7, 7.6] | 9.6 [8.6, 10.6] | 10.5 [8.9, 12.0] | 7.6 [6.9, 8.3] | 38.1 [33.1, 43.1] | 1.4 [1.1, 1.8] |
+| second_min | 7.5 [6.7, 8.3] | 5.7 [5.3, 6.2] | 8.4 [7.2, 9.6] | 9.3 [7.7, 11.0] | 6.7 [5.9, 7.4] | 31.9 [27.1, 36.6] | 1.4 [1.1, 1.8] |
+
+**Score-sum fusion, synthetic EEG scenario C** (%)
+
+| rule | EER | person-balanced EER | cross-day EER | FRR @EER-thr | FAR @EER-thr | FRR @FAR1-thr | FAR @FAR1-thr |
+|---|---|---|---|---|---|---|---|
+| mean | 6.0 [5.3, 6.8] | 4.7 [4.1, 5.2] | 6.5 [5.4, 7.6] | 8.1 [6.4, 9.8] | 5.1 [4.1, 6.0] | 17.3 [14.3, 20.3] | 1.4 [1.1, 1.7] |
+| min | 6.9 [6.2, 7.6] | 6.0 [5.5, 6.6] | 7.3 [6.3, 8.2] | 8.0 [6.7, 9.3] | 6.3 [5.5, 7.1] | 26.2 [22.8, 29.7] | 1.5 [1.1, 1.8] |
+| second_min | 6.4 [5.7, 7.1] | 5.3 [4.8, 5.9] | 6.7 [5.7, 7.7] | 8.1 [6.7, 9.6] | 5.5 [4.7, 6.3] | 22.1 [18.8, 25.5] | 1.5 [1.2, 1.8] |
+
+**Score-sum fusion, synthetic EEG scenario D** (%)
+
+| rule | EER | person-balanced EER | cross-day EER | FRR @EER-thr | FAR @EER-thr | FRR @FAR1-thr | FAR @FAR1-thr |
+|---|---|---|---|---|---|---|---|
+| mean | 4.4 [3.8, 5.1] | 3.6 [3.2, 4.1] | 4.3 [3.4, 5.2] | 6.3 [4.7, 7.9] | 3.5 [2.7, 4.3] | 10.3 [8.4, 12.2] | 1.3 [1.0, 1.6] |
+| min | 4.6 [4.0, 5.2] | 4.1 [3.7, 4.6] | 4.4 [3.7, 5.2] | 5.8 [4.7, 6.9] | 4.1 [3.4, 4.8] | 15.0 [12.5, 17.6] | 1.3 [1.0, 1.7] |
+| second_min | 4.4 [3.8, 5.0] | 3.8 [3.3, 4.3] | 4.2 [3.4, 5.0] | 5.9 [4.7, 7.1] | 3.8 [3.1, 4.5] | 12.6 [10.3, 14.9] | 1.4 [1.1, 1.7] |
+
+**Heartbeat splicing, ECG only** (share of spliced attempts accepted, %; k of 5 beats from the attacker):
+
+| rule | 1/5 @EER-thr | 2/5 @EER-thr | 3/5 @EER-thr | 4/5 @EER-thr | 1/5 @FAR1-thr | 2/5 @FAR1-thr | 3/5 @FAR1-thr | 4/5 @FAR1-thr |
+|---|---|---|---|---|---|---|---|---|
+| mean | 85.5 [83.0, 88.1] | 66.5 [62.7, 70.3] | 35.0 [31.3, 38.6] | 13.9 [11.8, 16.0] | 67.9 [63.4, 72.4] | 39.0 [35.0, 43.0] | 13.5 [11.7, 15.3] | 3.1 [2.5, 3.7] |
+| min | 11.6 [10.3, 13.0] | 9.0 [7.9, 10.0] | 8.3 [7.2, 9.4] | 7.4 [6.5, 8.3] | 1.8 [1.4, 2.2] | 1.3 [1.0, 1.6] | 1.3 [1.0, 1.5] | 1.3 [1.0, 1.6] |
+| second_min | 86.2 [84.1, 88.3] | 9.5 [8.1, 10.8] | 7.7 [6.5, 8.9] | 6.8 [5.8, 7.7] | 58.7 [54.0, 63.5] | 1.7 [1.2, 2.1] | 1.4 [1.1, 1.7] | 1.4 [1.1, 1.8] |
+
+**Splicing against fusion** (EER threshold; spliced ECG + attacker's own EEG, or + the victim's stolen EEG, %):
+
+| fusion | rule | 1/5 + attacker EEG | 3/5 + attacker EEG | 1/5 + stolen EEG | 3/5 + stolen EEG |
+|---|---|---|---|---|---|
+| fusion_C | mean | 72.3 [68.5, 76.1] | 26.5 [23.5, 29.5] | 88.0 [85.6, 90.5] | 46.2 [41.4, 51.1] |
+| fusion_C | min | 9.1 [7.9, 10.3] | 7.0 [6.0, 8.0] | 20.5 [18.1, 22.9] | 16.2 [14.0, 18.3] |
+| fusion_C | second_min | 71.9 [68.6, 75.2] | 6.6 [5.4, 7.7] | 88.7 [86.8, 90.5] | 14.7 [12.3, 17.1] |
+| fusion_D | mean | 44.2 [40.4, 48.0] | 16.5 [14.1, 18.9] | 90.8 [88.4, 93.1] | 56.1 [50.1, 62.0] |
+| fusion_D | min | 5.8 [4.8, 6.9] | 5.1 [4.2, 6.1] | 30.2 [26.3, 34.0] | 25.0 [21.3, 28.8] |
+| fusion_D | second_min | 44.7 [41.1, 48.3] | 4.8 [3.8, 5.8] | 91.9 [90.3, 93.4] | 23.3 [19.2, 27.3] |
+
+**Paired difference min - mean** (corrected resampled t-test):
+
+| track | metric | difference |
+|---|---|---|
+| ecg | eer_unk | +1.74 pp [-0.47, +3.96], p=0.12; min higher in 49/50 splits |
+| ecg | eer_unk_bal | +2.38 pp [-0.02, +4.79], p=0.052; min higher in 50/50 splits |
+| ecg | frr@eer | +1.27 pp [-6.40, +8.93], p=0.74; min higher in 39/50 splits |
+| ecg | far_unk@eer | +1.71 pp [-2.52, +5.94], p=0.42; min higher in 43/50 splits |
+| ecg | frr@far1 | +16.78 pp [+0.99, +32.58], p=0.038; min higher in 50/50 splits |
+| ecg | splice_3@eer | -26.65 pp [-47.91, -5.40], p=0.015; min higher in 0/50 splits |
+| fusion_C | eer_unk | +0.86 pp [-1.18, +2.91], p=0.4; min higher in 43/50 splits |
+| fusion_C | eer_unk_bal | +1.39 pp [-0.76, +3.55], p=0.2; min higher in 47/50 splits |
+| fusion_C | frr@eer | -0.05 pp [-8.80, +8.70], p=0.99; min higher in 29/50 splits |
+| fusion_C | far_unk@eer | +1.26 pp [-2.18, +4.70], p=0.46; min higher in 43/50 splits |
+| fusion_C | frr@far1 | +8.94 pp [-3.47, +21.35], p=0.15; min higher in 49/50 splits |
+| fusion_C | splice_3_attacker_eeg@eer | -19.48 pp [-36.49, -2.47], p=0.026; min higher in 1/50 splits |
+| fusion_D | eer_unk | +0.18 pp [-1.86, +2.22], p=0.86; min higher in 31/50 splits |
+| fusion_D | eer_unk_bal | +0.48 pp [-1.12, +2.09], p=0.55; min higher in 38/50 splits |
+| fusion_D | frr@eer | -0.53 pp [-8.44, +7.39], p=0.89; min higher in 28/50 splits |
+| fusion_D | far_unk@eer | +0.62 pp [-1.76, +3.00], p=0.6; min higher in 35/50 splits |
+| fusion_D | frr@far1 | +4.72 pp [-5.75, +15.20], p=0.37; min higher in 44/50 splits |
+| fusion_D | splice_3_attacker_eeg@eer | -11.37 pp [-24.41, +1.66], p=0.086; min higher in 0/50 splits |
+
+**Who pays?** (ECG only, development EER threshold, person x split pairs): min: genuine rejection higher for 324/1700, lower for 79, 95th percentile change +25 pp; users with FRR > 20%: 8.9% (mean) vs 14.1%; second_min: genuine rejection higher for 134/1700, lower for 67, 95th percentile change +10 pp; users with FRR > 20%: 8.9% (mean) vs 10.6%.
+
 ## Real paired ECG + EEG (Track D)
 
 ### D1: MIT-BIH Polysomnographic Database (sleep, one night, C3-O1, 11 subjects)
@@ -393,4 +465,15 @@ EER vs never-enrolled by attempt scorer (mean over splits): mean: 7.2%, median: 
 |---|---|---|---|---|
 | plaintext_store_v2.0 | False | True | True |  |
 | sealed_store | False | False | False | InputError: Security check failed: template of 'alice' failed authentication. Verification refused; the stored data may have been modified. Re-enroll this user. |
+
+**S9 - signal-level splicing through the app** (demo users; uploads accepted):
+
+| profile | genuine_accepted | splice_0.5 | splice_0.6 |
+|---|---|---|---|
+| standard | 5/5 | 10/25 | 1/25 |
+| hardened | 5/5 | 1/25 | 0/25 |
+
+Demonstration on the 5 demo users only (n is small). Chunks of 1.6 s (about 2 beats) alternate between victim and attacker; the lockout is reset after each attempt so that every splice is scored.
+
+**S10 - re-enrollment takeover**: attacker accepted as the victim after replacing the enrollment: True; victim's secret released: False (before the fix: True). Replacing an enrollment is still possible for anyone (denial of service); it no longer discloses the previous owner's secret. A real system must authenticate re-enrollment.
 

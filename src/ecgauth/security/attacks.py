@@ -310,3 +310,109 @@ def s8_template_substitution(artifacts_path, demo_dir) -> dict:
                 out[mode] = {"attacker_accepted_before": before, "attacker_accepted_after": False,
                              "secret_released": False, "error": f"{type(e).__name__}: {e}"}
     return out
+
+
+# ============================================================================ S9
+def _write_ecg_zip(sig: np.ndarray, fs: float, path: Path) -> Path:
+    import zipfile
+
+    import wfdb
+
+    d = path.with_suffix("")
+    d.mkdir(parents=True, exist_ok=True)
+    wfdb.wrsamp("rec", fs=fs, units=["mV"], sig_name=["ECG I"], p_signal=sig[:, None], fmt=["16"], write_dir=str(d))
+    with zipfile.ZipFile(path, "w") as z:
+        for f in d.iterdir():
+            z.write(f, f.name)
+    return path
+
+
+def splice_signals(victim: np.ndarray, attacker: np.ndarray, fs: float, chunk_s: float, attacker_share: float) -> np.ndarray:
+    """Signal-level splice: consecutive chunks of ``chunk_s`` seconds, a fraction ``attacker_share`` of
+    them taken from the attacker's recording (baseline-matched by removing each chunk's median)."""
+    n = min(len(victim), len(attacker))
+    m = int(chunk_s * fs)
+    out = victim[:n].copy()
+    chunks = range(0, n - m + 1, m)
+    take = {i for j, i in enumerate(chunks) if (j * attacker_share) % 1 + attacker_share >= 1 - 1e-9}
+    for i in take:
+        seg = attacker[i:i + m]
+        out[i:i + m] = seg - np.median(seg) + np.median(victim[i:i + m])
+    return out
+
+
+def s9_signal_level_splicing(artifacts_path, demo_dir, chunk_s: float = 1.6, shares=(0.5, 0.6)) -> dict:
+    """End-to-end through the application service: each demo user (victim) is enrolled with the
+    enrollment file; the attacker uploads the victim's *verification* recording interleaved with their own
+    recording. Same uploads under both security profiles. Small demonstration (5 victims x 5 attackers)."""
+    import json
+
+    from ..application.service import AuthService
+    from ..data.ecgid import ECGRecord, load_signal
+
+    demo = Path(demo_dir)
+    man = json.loads((demo / "manifest.json").read_text())
+    victims = sorted({f["person"] for f in man["files"] if f["role"] == "enroll"})
+    people = sorted({f["person"] for f in man["files"]})
+    out: dict = {}
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp = Path(tmp)
+
+        def signal(person):
+            import zipfile
+
+            d = tmp / f"src_{person}"
+            with zipfile.ZipFile(demo / f"{person}_verify_ecg.zip") as z:
+                z.extractall(d)
+            hea = next(d.glob("*.hea"))
+            return load_signal(ECGRecord(person, hea.stem, str(hea.with_suffix("")), 500, 0, None, None, None)), 500.0
+
+        sigs = {p: signal(p) for p in people}
+        for profile in ("standard", "hardened"):
+            svc = AuthService(artifacts_path, tmp / f"app_{profile}", profile=profile)
+            res = {"genuine_accepted": [], **{f"splice_{s}": [] for s in shares}}
+            for v in victims:
+                svc.enroll(v, demo / f"{v}_enroll_ecg.zip", overwrite=True)
+                res["genuine_accepted"].append(svc.verify(v, "ecg", demo / f"{v}_verify_ecg.zip").accepted)
+                for a in people:
+                    if a == v:
+                        continue
+                    for s in shares:
+                        sig = splice_signals(sigs[v][0], sigs[a][0], 500.0, chunk_s, s)
+                        z = _write_ecg_zip(sig, 500.0, tmp / f"{profile}_{v}_{a}_{s}.zip")
+                        try:
+                            res[f"splice_{s}"].append(svc.verify(v, "ecg", z).accepted)
+                        except Exception:  # noqa: BLE001 - unusable upload = rejected
+                            res[f"splice_{s}"].append(False)
+                        rec = svc.store.load(v)
+                        rec.lockout = {}                      # score every splice (lockout tested separately)
+                        svc.store.save(rec)
+            out[profile] = {k: {"accepted": int(sum(x)), "n": len(x)} for k, x in res.items()}
+    out["note"] = ("Demonstration on the 5 demo users only (n is small). Chunks of 1.6 s (about 2 beats) alternate between "
+                   "victim and attacker; the lockout is reset after each attempt so that every splice is scored.")
+    return out
+
+
+# ============================================================================ S10
+def s10_reenrollment_takeover(artifacts_path, demo_dir) -> dict:
+    """Anyone may tick 'replace an existing enrollment'. The attacker re-enrolls as the victim with their
+    own ECG (no secret) and then verifies as the victim. Before the fix (found in the PR review) the victim's
+    secret was released; now a replaced enrollment never inherits the previous secret."""
+    import json
+
+    from ..application.service import AuthService
+
+    demo = Path(demo_dir)
+    man = json.loads((demo / "manifest.json").read_text())
+    people = sorted({f["person"] for f in man["files"] if f["role"] == "enroll"})
+    victim, attacker = people[0], people[-1]
+    with tempfile.TemporaryDirectory() as tmp:
+        svc = AuthService(artifacts_path, tmp)
+        svc.enroll("alice", demo / f"{victim}_enroll_ecg.zip", secret="victim's secret")
+        svc.enroll("alice", demo / f"{attacker}_enroll_ecg.zip", overwrite=True)
+        d = svc.verify("alice", "ecg", demo / f"{attacker}_verify_ecg.zip")
+        return {"attacker_accepted_as_victim": d.accepted, "victim_secret_released": d.secret is not None,
+                "victim_secret_still_stored": svc.vault.has("alice"),
+                "before_fix_observed": {"attacker_accepted_as_victim": True, "victim_secret_released": True},
+                "note": "Replacing an enrollment is still possible for anyone (denial of service); it no longer "
+                        "discloses the previous owner's secret. A real system must authenticate re-enrollment."}

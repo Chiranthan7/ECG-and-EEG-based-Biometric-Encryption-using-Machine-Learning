@@ -30,7 +30,8 @@ verification; it is not derived from your signals. An uploaded file cannot prove
 live person is present. The duplicate check only rejects files that are (near-)identical to
 the enrollment recording or to a previously accepted submission; a different recording of the
 same person, or a copy resampled by 1 %, passes it. Splicing a victim's heartbeats with an
-attacker's is partly accepted (see the project's security report). Not for real security use.
+attacker's is partly accepted by the `standard` profile; the `hardened` profile (chosen by the operator)
+blocks most splices at a measured cost to genuine users (docs/security_profiles.md). Not for real security use.
 
 **Where your data goes.** Everything runs locally. Raw recordings are not stored; templates and
 duplicate-check fingerprints are stored encrypted (AES-256-GCM) in the data directory.
@@ -43,6 +44,7 @@ def _fmt_decision(d) -> str:
         lines += [f"**{d.reason}**", ""]
     if d.attempts:
         lines.append(f"- Attempts accepted: **{d.attempts_accepted} / {d.attempts}** (more than half required)")
+    lines.append(f"- Security profile: `{d.profile}`")
     if d.mean_llr:
         ev = ", ".join(f"{m.upper()} {v:+.2f}" for m, v in d.mean_llr.items())
         lines.append(f"- Mean evidence (LLR, >0 favours the claim): {ev}; threshold {d.threshold_llr:+.2f} ({d.rule})")
@@ -108,7 +110,9 @@ def build_ui(service: AuthService):
                          for u in us)
 
     with gr.Blocks(title="ECG + EEG biometric verification (research prototype)", analytics_enabled=False) as demo:
-        gr.Markdown("# ECG + EEG biometric verification — research prototype\n"
+        gr.Markdown(f"# ECG + EEG biometric verification — research prototype\n"
+                    f"Security profile: **{service.profile}** "
+                    f"({'min-of-beats scoring, no score disclosure, lockout' if service.profile == 'hardened' else 'mean-of-beats scoring, evidence shown'}; set by the operator).\n\n"
                     "Real ECG (PhysioNet ECG-ID) + **synthetic EEG**. Try the files in `demo_samples/`: enroll with "
                     "`*_enroll_*`, verify with `*_verify_*`, and claim someone else's ID to see an impostor rejected.")
         with gr.Tab("1 · Enroll"):
@@ -118,7 +122,8 @@ def build_ui(service: AuthService):
             with gr.Row():
                 ecg = gr.File(label="ECG recording (ZIP with one WFDB .hea + .dat, 500 Hz)", file_types=[".zip"])
                 eeg = gr.File(label="EEG recording (.npz from the synthetic generator, 160 Hz)", file_types=[".npz"])
-            replace = gr.Checkbox(label="Replace an existing enrollment")
+            replace = gr.Checkbox(label="Replace an existing enrollment (the previous secret is destroyed; "
+                                          "not allowed in the hardened profile)")
             out = gr.Markdown()
             gr.Button("Enroll", variant="primary").click(do_enroll, [uid, ecg, eeg, secret, replace], out)
         with gr.Tab("2 · Verify"):
@@ -139,6 +144,7 @@ def build_ui(service: AuthService):
 
 
 def launch(artifacts: str | Path = "artifacts/ecgauth_artifacts.joblib", data_dir: str | Path = "app_data",
-           host: str = "127.0.0.1", port: int = 7860, share: bool = False, passphrase: str | None = None):
-    service = AuthService(artifacts, data_dir, passphrase=passphrase)
+           host: str = "127.0.0.1", port: int = 7860, share: bool = False, passphrase: str | None = None,
+           profile: str = "standard"):
+    service = AuthService(artifacts, data_dir, passphrase=passphrase, profile=profile)
     build_ui(service).launch(server_name=host, server_port=port, share=share)

@@ -30,6 +30,7 @@ class UserRecord:
     artifact_version: str
     created: str = field(default_factory=lambda: datetime.now(UTC).isoformat(timespec="seconds"))
     modalities: dict = field(default_factory=dict)
+    lockout: dict = field(default_factory=dict)        # hardened profile: consecutive failures / locked-until
 
 
 FORMAT = "ecgauth-template/2"

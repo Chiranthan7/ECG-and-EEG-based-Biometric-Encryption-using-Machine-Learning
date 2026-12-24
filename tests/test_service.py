@@ -131,3 +131,69 @@ def test_store_survives_directory_removal(artifacts_path, demo_dir, tmp_path):
     shutil.rmtree(tmp_path / "app" / "templates")
     ecg, eeg = files(demo_dir, "Person_05", "enroll")
     assert s.enroll("Person_05", ecg, eeg)["user_id"] == "Person_05"
+
+
+def test_reenrollment_never_inherits_the_previous_secret(service, demo_dir):
+    """Account-takeover regression: anyone may tick 'replace', so a replaced enrollment must not
+    release the previous owner's secret."""
+    service.enroll("Person_01", *files(demo_dir, "Person_09", "enroll"), overwrite=True)   # attacker replaces
+    d = service.verify("Person_01", "fusion", *files(demo_dir, "Person_09"))
+    assert d.accepted and d.secret is None and not service.vault.has("Person_01")
+
+
+# ------------------------------------------------------------------ security profiles
+@pytest.fixture()
+def hardened(artifacts_path, demo_dir, tmp_path_factory):
+    s = AuthService(artifacts_path, tmp_path_factory.mktemp("hard"), profile="hardened")
+    for p in PEOPLE:
+        s.enroll(p, demo_dir / f"{p}_enroll_ecg.zip", demo_dir / f"{p}_enroll_eeg.npz", secret=f"secret-{p}")
+    return s
+
+
+@pytest.mark.parametrize("mode", ["ecg", "fusion"])
+def test_hardened_profile_accepts_genuine_and_hides_scores(hardened, demo_dir, mode):
+    for p in PEOPLE:
+        d = hardened.verify(p, mode, *files(demo_dir, p))
+        assert d.accepted and d.secret == f"secret-{p}" and d.profile == "hardened"
+        assert d.mean_llr == {} and "evidence" not in d.reason          # no score oracle
+
+
+def test_hardened_profile_rejects_impostors_and_locks_out(hardened, demo_dir):
+    from ecgauth.application import service as svc_mod
+
+    for k in range(svc_mod.LOCKOUT_FAILURES):
+        actual = ["Person_04", "Person_05", "Person_33"][k % 3]
+        assert not hardened.verify("Person_01", "ecg", *files(demo_dir, actual)).accepted
+    with pytest.raises(InputError, match="locked"):
+        hardened.verify("Person_01", "ecg", *files(demo_dir, "Person_01"))     # even the genuine user, for a while
+
+
+def test_hardened_profile_blocks_a_signal_level_splice_that_standard_accepts(service, hardened, demo_dir, tmp_path):
+    import zipfile
+
+    from ecgauth.data.ecgid import ECGRecord, load_signal
+    from ecgauth.security.attacks import _write_ecg_zip, splice_signals
+
+    def sig(p):
+        with zipfile.ZipFile(demo_dir / f"{p}_verify_ecg.zip") as z:
+            z.extractall(tmp_path / p)
+        h = next((tmp_path / p).glob("*.hea"))
+        return load_signal(ECGRecord(p, h.stem, str(h.with_suffix("")), 500, 0, None, None, None))
+
+    spliced = _write_ecg_zip(splice_signals(sig("Person_05"), sig("Person_04"), 500.0, 1.6, 0.5), 500.0, tmp_path / "s.zip")
+    assert service.verify("Person_05", "ecg", spliced).accepted                  # standard (mean of beats)
+    try:
+        assert not hardened.verify("Person_05", "ecg", spliced).accepted
+    except InputError as e:                                                       # refused by the quality gate
+        assert "refused by the hardened profile" in str(e)
+
+
+def test_standard_profile_is_the_default_and_profiles_are_validated(artifacts_path, tmp_path):
+    assert AuthService(artifacts_path, tmp_path / "a").profile == "standard"
+    with pytest.raises(ValueError):
+        AuthService(artifacts_path, tmp_path / "b", profile="paranoid")
+
+
+def test_hardened_profile_refuses_unauthenticated_reenrollment(hardened, demo_dir):
+    with pytest.raises(InputError, match="does not allow replacing"):
+        hardened.enroll("Person_01", *files(demo_dir, "Person_09", "enroll"), overwrite=True)

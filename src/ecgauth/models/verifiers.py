@@ -22,6 +22,15 @@ Implemented:
 ``rf``           Closed-set Random Forest (v1 design) trained on the enrolled users'
                  enrollment data; score = mean P(claimed user). Baseline only: it must be
                  retrained whenever a user is added and cannot represent outsiders.
+
+Attempt scoring (``attempt_scoring``; verifiers using the base ``score``)
+------------------------------------------------------------------------
+An attempt holds several samples (ECG: 5 beats). ``mean`` (default, used for all Stage-1/2
+results) scores the *mean embedding* of the attempt against the template. ``min`` scores every
+sample on its own and keeps the lowest score: every beat must match the claimed user, which
+blocks attempts that mix victim and attacker beats (heartbeat splicing). ``second_min`` keeps
+the second-lowest score (at most one sample may disagree). Scores of different rules live on
+different scales, so each rule needs its own calibration and thresholds.
 """
 
 from __future__ import annotations
@@ -33,6 +42,8 @@ import numpy as np
 from sklearn.discriminant_analysis import LinearDiscriminantAnalysis
 from sklearn.ensemble import RandomForestClassifier
 
+ATTEMPT_SCORING = ("mean", "min", "second_min")
+
 
 class Verifier(ABC):
     name = "base"
@@ -41,6 +52,7 @@ class Verifier(ABC):
     def __init__(self) -> None:
         self.templates: dict[str, np.ndarray] = {}
         self._median: np.ndarray | None = None
+        self.attempt_scoring = "mean"
 
     # ------------------------------------------------------------------ helpers
     def _impute(self, X: np.ndarray) -> np.ndarray:
@@ -93,9 +105,19 @@ class Verifier(ABC):
         missing = [u for u in users if u not in self.templates]
         if missing:
             raise KeyError(f"not enrolled: {missing[:3]}")
-        A = self.attempt_vectors(attempts)
         T = np.stack([self.templates[u] for u in users])
-        return self._similarity(A, T)
+        rule = getattr(self, "attempt_scoring", "mean")      # artifacts pickled before v2.1 lack the attribute
+        if rule == "mean":
+            return self._similarity(self.attempt_vectors(attempts), T)
+        if rule not in ATTEMPT_SCORING:
+            raise ValueError(f"unknown attempt scoring {rule!r}; choose from {ATTEMPT_SCORING}")
+        sizes = [len(a) for a in attempts]
+        if min(sizes, default=1) < 1:
+            raise ValueError("empty attempt")
+        S = self._similarity(self.embed(self._impute(np.vstack(attempts))), T)     # (all samples, users)
+        idx = np.cumsum([0, *sizes])
+        k = 0 if rule == "min" else 1
+        return np.stack([np.sort(S[idx[i]: idx[i + 1]], axis=0)[min(k, sizes[i] - 1)] for i in range(len(attempts))])
 
 
 def _zfit(X: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
@@ -155,6 +177,8 @@ class KNNVerifier(ZScoreVerifier):
         return E                                   # keep all enrollment samples
 
     def score(self, attempts, users):
+        if getattr(self, "attempt_scoring", "mean") != "mean":
+            raise ValueError("kNN supports only mean attempt scoring")
         A = self.attempt_vectors(attempts)
         out = np.empty((len(A), len(users)))
         for j, u in enumerate(users):
@@ -225,6 +249,8 @@ class RandomForestVerifier(Verifier):
         self._model = RandomForestClassifier(self.n_estimators, random_state=self.seed, n_jobs=-1).fit(X, y)
 
     def score(self, attempts, users):
+        if getattr(self, "attempt_scoring", "mean") != "mean":
+            raise ValueError("the Random Forest baseline supports only mean attempt scoring")
         if self._model is None:
             self._train()
         cls = list(self._model.classes_)
@@ -238,11 +264,15 @@ class RandomForestVerifier(Verifier):
         raise NotImplementedError
 
 
-def make_verifier(name: str, **kwargs) -> Verifier:
+def make_verifier(name: str, attempt_scoring: str = "mean", **kwargs) -> Verifier:
     table = {"correlation": lambda: CorrelationVerifier(**kwargs),
              "correlation_z": lambda: CorrelationVerifier(standardize=True),
              "zscore": lambda: ZScoreVerifier(), "knn": lambda: KNNVerifier(**kwargs),
              "lda": lambda: LDAVerifier(**kwargs), "rf": lambda: RandomForestVerifier(**kwargs)}
     if name not in table:
         raise ValueError(f"unknown verifier {name!r}; choose from {sorted(table)}")
-    return table[name]()
+    if attempt_scoring not in ATTEMPT_SCORING:
+        raise ValueError(f"unknown attempt scoring {attempt_scoring!r}; choose from {ATTEMPT_SCORING}")
+    v = table[name]()
+    v.attempt_scoring = attempt_scoring
+    return v

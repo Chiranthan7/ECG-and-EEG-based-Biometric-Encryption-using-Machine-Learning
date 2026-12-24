@@ -9,7 +9,7 @@ description = "Research prototype: multimodal ECG + EEG biometric verification (
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
-requires-python = ">=3.11"
+requires-python = ">=3.12"   # tested in CI on 3.12 and 3.13
 authors = [
   { name = "C M Chiranthan Gowda" },
   { name = "Anand Naik H" },

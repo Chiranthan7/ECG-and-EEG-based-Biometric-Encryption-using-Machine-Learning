@@ -74,7 +74,8 @@ Main suite E1-E7, seed 0, 10 splits (about 60-70 min; writes `results.json`).
 ecgauth stage2 all --out experiments/results
 ```
 
-Enrollment study (`enrollment.json`, under 1 min) and the multi-seed / identity-strength / session-variability
+Enrollment study (`enrollment.json`, under 1 min), attempt-scoring / security-profile study (`scoring.json`, about
+4 min with 4 workers) and the multi-seed / identity-strength / session-variability
 / control studies (`stage2.json`, about 55 min with 4 workers).
 
 ```bash
@@ -97,7 +98,7 @@ Generator validation against the calibration statistics (about 1 min) and agains
 ecgauth security --out experiments/results/security.json
 ```
 
-Security evaluation S1-S8 (about 5 min). A 5-minute smoke test of the main code paths:
+Security evaluation S1-S10 (about 6 min). A 5-minute smoke test of the main code paths:
 
 ```bash
 ecgauth experiments --config experiments/configs/quick.yaml --out /tmp/quick

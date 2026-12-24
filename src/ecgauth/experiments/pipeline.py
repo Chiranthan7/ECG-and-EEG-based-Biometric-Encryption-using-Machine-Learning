@@ -40,12 +40,14 @@ def _probes(pb: ProtocolBuilder, split: Split, part: str):
 PARTS = (("dev", "dev_cal"), ("eval", "enrolled"))
 
 
-def run_ecg(b: ProtocolBuilder, split: Split, verifier: str, fset: str, probe_builder: ProtocolBuilder | None = None) -> ModalityRun:
+def run_ecg(b: ProtocolBuilder, split: Split, verifier: str, fset: str, probe_builder: ProtocolBuilder | None = None,
+            scoring: str = "mean") -> ModalityRun:
     """ECG-only. Background, enrollment and the dev part always use ``b`` (clean data);
-    evaluation probes come from ``probe_builder`` when given (degraded signals)."""
+    evaluation probes come from ``probe_builder`` when given (degraded signals).
+    ``scoring``: attempt scoring rule (mean / min / second_min, see models.verifiers)."""
     out = {}
     for part, enr_key in PARTS:
-        v = make_verifier(verifier)
+        v = make_verifier(verifier, attempt_scoring=scoring)
         if v.requires_background:
             v.fit_background(*b.ecg_background(split.dev_fit, fset))
         pb = probe_builder if (probe_builder is not None and part == "eval") else b

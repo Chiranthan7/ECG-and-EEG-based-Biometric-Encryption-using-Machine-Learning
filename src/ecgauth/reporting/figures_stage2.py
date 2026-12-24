@@ -285,6 +285,42 @@ def fig_track_d(pr: dict, out: Path):
     _save(fig, out, "s2_real_paired.png")
 
 
+def fig_scoring(sc: dict, out: Path):
+    t = sc["table"]
+    cols = {"mean": C_ECG, "min": C_SUM, "second_min": C_ALT}
+    fig, axes = plt.subplots(1, 3, figsize=(15, 4.0))
+    ax = axes[0]
+    for rule, col in cols.items():
+        r = _row(t, track="ecg", rule=rule)
+        mm = [_mci(r, f"splice_{k}@eer", "ci95") for k in (1, 2, 3, 4)]
+        ax.errorbar([1, 2, 3, 4], [m[0] for m in mm], yerr=np.hstack([_err(*m) for m in mm]), marker="o", capsize=3,
+                    color=col, label=f"{rule}")
+    ax.axhline(_mci(_row(t, track="ecg", rule="mean"), "far_unk@eer", "ci95")[0], color=MUTED, ls=":", lw=1,
+               label="zero-effort FAR (mean rule)")
+    ax.set_xticks([1, 2, 3, 4])
+    ax.set_xlabel("attacker beats in a 5-beat attempt")
+    ax.set_ylabel("spliced attempts accepted (dev EER threshold)")
+    ax.set_title("Splicing (ECG only, 5 seeds x 10 splits)")
+    ax.legend(fontsize=8)
+    for ax, (keys, title) in zip(axes[1:], ((("eer_unk", "eer_unk_bal", "frr@eer", "far_unk@eer"),
+                                              "Error rates (EER threshold)"),
+                                             (("frr@far1", "far_unk@far1"), "Strict operating point (FAR <= 1%)")),
+                                 strict=True):
+        for j, (rule, col) in enumerate(cols.items()):
+            r = _row(t, track="ecg", rule=rule)
+            mm = [_mci(r, k, "ci95") for k in keys]
+            ax.bar(np.arange(len(keys)) + (j - 1) * 0.27, [m[0] for m in mm], 0.26, yerr=np.hstack([_err(*m) for m in mm]),
+                   color=col, capsize=2, label=rule)
+        ax.set_xticks(range(len(keys)), [k.replace("_unk", "").replace("@", "\n@") for k in keys], fontsize=8)
+        ax.set_title(title)
+        ax.legend(fontsize=8)
+    axes[1].set_ylabel("rate")
+    fig.suptitle("Security profiles: min-of-beats blocks splicing but costs genuine users (each rule with its own calibration)",
+                 x=0.01, ha="left", fontsize=9.5, color=MUTED)
+    fig.tight_layout()
+    _save(fig, out, "s2_scoring_profiles.png")
+
+
 def make_stage2(results_dir: str | Path = "experiments/results", out_dir: str | Path = "docs/figures"):
     _style()
     rd, out = Path(results_dir), Path(out_dir)
@@ -296,6 +332,8 @@ def make_stage2(results_dir: str | Path = "experiments/results", out_dir: str | 
         fig_session_var(s2, out)
     if (rd / "enrollment.json").exists():
         fig_enrollment(read_json(rd / "enrollment.json"), out)
+    if (rd / "scoring.json").exists():
+        fig_scoring(read_json(rd / "scoring.json"), out)
     if (rd / "security.json").exists():
         sec = read_json(rd / "security.json")
         if "S7_splicing_defences" in sec:

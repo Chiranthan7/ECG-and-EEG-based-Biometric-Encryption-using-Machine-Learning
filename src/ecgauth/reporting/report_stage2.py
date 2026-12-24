@@ -188,6 +188,53 @@ def section_enrollment(en) -> list[str]:
     return L
 
 
+def section_scoring(sc) -> list[str]:
+    L = ["## Attempt scoring: mean-of-beats vs min-of-beats (security profiles)", "",
+         f"{len(sc['seeds'])} master seeds x {sc['n_splits_per_seed']} splits; every rule calibrated on its own development "
+         "scores; identical probes and splices for every rule. Mean over splits [naive 95% CI].", ""]
+    keys = [("eer_unk", "EER"), ("eer_unk_bal", "person-balanced EER"), ("eer_unk_cross_day", "cross-day EER"),
+            ("frr@eer", "FRR @EER-thr"), ("far_unk@eer", "FAR @EER-thr"), ("frr@far1", "FRR @FAR1-thr"),
+            ("far_unk@far1", "FAR @FAR1-thr")]
+    for track in ("ecg", "fusion_C", "fusion_D"):
+        rows = []
+        for rule in ("mean", "min", "second_min"):
+            r = _row(sc["table"], track=track, rule=rule)
+            if r:
+                rows.append([rule] + [_ci(r.get(k), "ci95") for k, _ in keys])
+        title = {"ecg": "ECG only (real ECG)", "fusion_C": "Score-sum fusion, synthetic EEG scenario C",
+                 "fusion_D": "Score-sum fusion, synthetic EEG scenario D"}[track]
+        L += [f"**{title}** (%)", "", _table(["rule"] + [n for _, n in keys], rows), ""]
+    rows = []
+    for rule in ("mean", "min", "second_min"):
+        r = _row(sc["table"], track="ecg", rule=rule)
+        rows.append([rule] + [_ci(r.get(f"splice_{k}@{op}"), "ci95") for op in ("eer", "far1") for k in (1, 2, 3, 4)])
+    L += ["**Heartbeat splicing, ECG only** (share of spliced attempts accepted, %; k of 5 beats from the attacker):", "",
+          _table(["rule"] + [f"{k}/5 @{op}" for op in ("EER-thr", "FAR1-thr") for k in (1, 2, 3, 4)], rows), ""]
+    rows = []
+    for track in ("fusion_C", "fusion_D"):
+        for rule in ("mean", "min", "second_min"):
+            r = _row(sc["table"], track=track, rule=rule)
+            rows.append([track, rule] + [_ci(r.get(f"splice_{k}_{n}@eer"), "ci95") for n in ("attacker_eeg", "stolen_eeg")
+                                         for k in (1, 3)])
+    L += ["**Splicing against fusion** (EER threshold; spliced ECG + attacker's own EEG, or + the victim's stolen EEG, %):", "",
+          _table(["fusion", "rule", "1/5 + attacker EEG", "3/5 + attacker EEG", "1/5 + stolen EEG", "3/5 + stolen EEG"], rows), ""]
+    rows = []
+    for k, t in sc["paired_tests"].items():
+        track, comp, metric = k.split(":")
+        if comp == "min_minus_mean" and metric in ("eer_unk", "eer_unk_bal", "frr@eer", "far_unk@eer", "frr@far1",
+                                                   "splice_3@eer", "splice_3_attacker_eeg@eer"):
+            rows.append([track, metric, f"{100 * t['mean']:+.2f} pp [{100 * t['ci95'][0]:+.2f}, {100 * t['ci95'][1]:+.2f}], "
+                         f"p={t['p']:.2g}; min higher in {t['losses']}/{t['n']} splits"])
+    L += ["**Paired difference min - mean** (corrected resampled t-test):", "", _table(["track", "metric", "difference"], rows), ""]
+    sl = sc["subject_level"]
+    L += ["**Who pays?** (ECG only, development EER threshold, person x split pairs): "
+          + "; ".join(f"{rule}: genuine rejection higher for {v['frr_higher']}/{v['person_split_pairs']}, lower for "
+                      f"{v['frr_lower']}, 95th percentile change {100 * v['p95_frr_change']:+.0f} pp; users with FRR > 20%: "
+                      f"{100 * v['share_users_frr_over_20pct_mean_rule']:.1f}% (mean) vs {100 * v['share_users_frr_over_20pct_this_rule']:.1f}%"
+                      for rule, v in sl.items()) + ".", ""]
+    return L
+
+
 def section_paired(pr) -> list[str]:
     L = ["## Real paired ECG + EEG (Track D)", ""]
     d1 = pr["D1_slpdb"]
@@ -287,6 +334,17 @@ def section_security(sec) -> list[str]:
                 for k, v in s8.items()]
         L += ["**S8 - template substitution** (attacker overwrites the victim's template file with their own):", "",
               _table(["store", "attacker accepted before", "after substitution", "victim's secret released", "outcome"], rows), ""]
+    s9 = sec.get("S9_signal_level_splicing")
+    if s9:
+        rows = [[p] + [f"{v[k]['accepted']}/{v[k]['n']}" for k in v] for p, v in s9.items() if p != "note"]
+        hdr = list(next(v for p, v in s9.items() if p != "note"))
+        L += ["**S9 - signal-level splicing through the app** (demo users; uploads accepted):", "",
+              _table(["profile"] + hdr, rows), "", s9["note"], ""]
+    s10 = sec.get("S10_reenrollment_takeover")
+    if s10:
+        L += [f"**S10 - re-enrollment takeover**: attacker accepted as the victim after replacing the enrollment: "
+              f"{s10['attacker_accepted_as_victim']}; victim's secret released: {s10['victim_secret_released']} "
+              f"(before the fix: {s10['before_fix_observed']['victim_secret_released']}). {s10['note']}", ""]
     return L
 
 
@@ -299,6 +357,8 @@ def write(results_dir: str | Path = "experiments/results", out: str | Path = "do
         L += section_enrollment(read_json(rd / "enrollment.json"))
     if (rd / "stage2.json").exists():
         L += section_stage2(read_json(rd / "stage2.json"))
+    if (rd / "scoring.json").exists():
+        L += section_scoring(read_json(rd / "scoring.json"))
     if (rd / "paired_real.json").exists():
         L += section_paired(read_json(rd / "paired_real.json"))
     if (rd / "eeg_realism.json").exists():

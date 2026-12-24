@@ -45,10 +45,18 @@ def test_passphrase_vault_and_wrong_passphrase(tmp_path):
     v = Vault.open(tmp_path / "p.json", passphrase="correct horse")
     v.lock("bob", "s")
     assert Vault.open(tmp_path / "p.json", passphrase="correct horse").unlock(ReleaseToken("bob", True)) == "s"
-    with pytest.raises(VaultTamperError):
+    with pytest.raises(VaultError, match="wrong passphrase"):
         Vault.open(tmp_path / "p.json", passphrase="wrong")
     with pytest.raises(VaultError):
         Vault.open(tmp_path / "p.json")                              # needs its passphrase
+
+
+def test_wrong_passphrase_is_detected_even_without_secrets(tmp_path):
+    Vault.open(tmp_path / "e.json", passphrase="right")                  # empty vault, key-check value only
+    with pytest.raises(VaultError, match="wrong passphrase"):
+        Vault.open(tmp_path / "e.json", passphrase="wrong")
+    Vault.open(tmp_path / "k.json")
+    assert "key_check" in __import__("json").loads((tmp_path / "k.json").read_text())["header"]
 
 
 def test_nonces_are_unique_and_secret_limits(tmp_path):

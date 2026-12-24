@@ -33,7 +33,7 @@
       "truncate_ciphertext": "VaultTamperError",
       "unmodified_control": "decrypted",
       "rejected_decision": "VaultLockedError",
-      "wrong_passphrase": "VaultTamperError"
+      "wrong_passphrase": "VaultError"
     },
     "all_attacks_fail_closed": true,
     "control_decrypts": true
@@ -1189,6 +1189,47 @@
       "error": "InputError: Security check failed: template of 'alice' failed authentication. Verification refused; the stored data may have been modified. Re-enroll this user."
     }
   },
+  "S9_signal_level_splicing": {
+    "standard": {
+      "genuine_accepted": {
+        "accepted": 5,
+        "n": 5
+      },
+      "splice_0.5": {
+        "accepted": 10,
+        "n": 25
+      },
+      "splice_0.6": {
+        "accepted": 1,
+        "n": 25
+      }
+    },
+    "hardened": {
+      "genuine_accepted": {
+        "accepted": 5,
+        "n": 5
+      },
+      "splice_0.5": {
+        "accepted": 1,
+        "n": 25
+      },
+      "splice_0.6": {
+        "accepted": 0,
+        "n": 25
+      }
+    },
+    "note": "Demonstration on the 5 demo users only (n is small). Chunks of 1.6 s (about 2 beats) alternate between victim and attacker; the lockout is reset after each attempt so that every splice is scored."
+  },
+  "S10_reenrollment_takeover": {
+    "attacker_accepted_as_victim": true,
+    "victim_secret_released": false,
+    "victim_secret_still_stored": false,
+    "before_fix_observed": {
+      "attacker_accepted_as_victim": true,
+      "victim_secret_released": true
+    },
+    "note": "Replacing an enrollment is still possible for anyone (denial of service); it no longer discloses the previous owner's secret. A real system must authenticate re-enrollment."
+  },
   "S4_operating_points": {
     "eer_cross_day": {
       "mean": 0.0814759149586242,
@@ -1204,6 +1245,13 @@
         0.0959283069049033
       ]
     },
+    "eer_enr_bal": {
+      "mean": 0.06469050885562214,
+      "ci95": [
+        0.04901754351841478,
+        0.08036347419282949
+      ]
+    },
     "eer_same_day": {
       "mean": 0.0724342701205418,
       "ci95": [
@@ -1216,6 +1264,27 @@
       "ci95": [
         0.06606924018136393,
         0.09435309266507566
+      ]
+    },
+    "eer_unk_bal": {
+      "mean": 0.06502988366205972,
+      "ci95": [
+        0.051555146813549974,
+        0.07850462051056947
+      ]
+    },
+    "eer_unk_cross_day": {
+      "mean": 0.08912448384202691,
+      "ci95": [
+        0.06610013581044759,
+        0.11214883187360623
+      ]
+    },
+    "eer_unk_same_day": {
+      "mean": 0.07449279321834675,
+      "ci95": [
+        0.05913786909952644,
+        0.08984771733716705
       ]
     },
     "far_enr@eer": {

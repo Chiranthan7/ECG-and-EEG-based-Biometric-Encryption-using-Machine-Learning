@@ -505,7 +505,7 @@ A near-lossless copy (0.5 uV noise) of the enrollment recording is re-submitted.
 | truncate_ciphertext | VaultTamperError |
 | unmodified_control | decrypted |
 | rejected_decision | VaultLockedError |
-| wrong_passphrase | VaultTamperError |
+| wrong_passphrase | VaultError |
 
 All attacks fail closed: **True**; unmodified control decrypts: **True**.
 

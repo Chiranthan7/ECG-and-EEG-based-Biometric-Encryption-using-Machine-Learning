@@ -66,7 +66,11 @@ What that means:
 | Both modalities replayed (another genuine recording) | 92-94% (sum) – equals genuine acceptance | **no fusion rule protects against full replay** |
 | OR decision rule | accepts 76-93% of single-modality thefts | never use OR for security |
 | Exact / modified re-submission of the enrollment file (S5) | see section 3 | duplicate check only |
-| Heartbeat splicing (S7, 5 splits) | baseline accepts 85% / 70% / 39% / 17% of attempts with 1/2/3/4 of 5 beats from the attacker | see section 5 |
+| Heartbeat splicing (S7, 5 splits; scoring study, 50 splits) | standard profile accepts 85% / 70% / 39% / 17% of attempts with 1/2/3/4 of 5 attacker beats; hardened profile (min of beats) 13% / 10% / 8% / 9% | see section 5 and [security_profiles.md](security_profiles.md) |
+| Signal-level splicing through the app (S9) | 50% attacker chunks: standard 10/25 accepted, hardened 1/25 | hardened profile adds a quality gate |
+| Re-enrollment takeover (S10, found in the PR review) | before the fix: attacker re-enrolls as the victim and **the victim's secret is released**; after: the secret is destroyed on replacement; the hardened profile refuses replacement from the app | fixed |
+| Wrong vault passphrase with no stored secret | before: surfaced later as "tampered templates"; now a key-check value fails immediately with a clear error | fixed |
+| Score oracle / online guessing | standard profile shows LLR evidence (enables hill-climbing) and has no attempt limit; hardened hides scores and locks a user for 5 min after 5 rejections | hardened only |
 | Signal manipulation of a victim recording (S3) | gain unchanged; 20 dB noise still accepted; time reversal rejected | gain-invariant features; noise-robust; morphology order matters |
 | Noise injection by an impostor (E4) | FAR under noise in the E4 table | noise does not raise impostor acceptance materially |
 | Template substitution by an attacker who can write `app_data/` (S8) | v2.0 plaintext store: attacker accepted as the victim, **secret released**; v2.1 sealed store: fails closed (`TemplateTamperError`) | fixed |
@@ -103,17 +107,35 @@ about 40% of the time.
 
 The exact values (with CIs over 5 splits) are in
 [results_stage2.md](results_stage2.md#security-stage-2) and [figures/s2_splicing_defences.png](figures/s2_splicing_defences.png).
-Splicing was simulated at beat level without boundary artefacts (attacker-favourable). A defence was
-**not** switched on in the app by default: the app keeps the calibrated mean-of-beats decision used for
-all reported numbers; min-of-beats is documented as the recommended next change.
+Splicing was simulated at beat level without boundary artefacts (attacker-favourable). A follow-up study
+with 5 seeds x 10 splits and each rule calibrated on its own development data
+([security_profiles.md](security_profiles.md)) showed that min-of-beats also costs genuine users (+1.7 pp EER,
++16.8 pp genuine rejection at the FAR <= 1% threshold) and raises zero-effort FAR at the EER threshold
+(+1.7 pp). It is therefore offered as the operator-selected **hardened** profile, and **standard**
+(mean-of-beats, all published numbers) remains the default. Any attacker able to splice already holds the
+victim's recording and can replay all of it, which neither profile stops.
 
-## 6. Out of scope (cannot be evaluated with offline files)
+## 6. Remaining vulnerabilities (not fixed)
+
+* **Replay / no liveness**: a complete genuine recording of the victim passes every profile and fusion rule.
+* **Splicing under the default profile** (39% at 3 of 5 attacker beats); the hardened profile reduces it to 8%
+  but does not remove it.
+* **Rollback of sealed files**: an attacker with write access cannot forge or swap templates, but can restore
+  an *older* sealed template or vault record of the same user (e.g. resetting the lockout counter or the
+  duplicate history). Sealing gives integrity and binding, not freshness.
+* **Key-file mode** keeps the KEK next to the vault; anyone who can read the data directory decrypts everything.
+* **Re-enrollment** in the standard profile is unauthenticated (it no longer leaks the secret, but anyone can
+  replace a user's template = denial of service); the hardened lockout can also be triggered by an attacker.
+* **Templates are not cancelable** and file names reveal enrolled user IDs.
+* **Artifacts are pickled**: replacing `artifacts/*.joblib` with a malicious file executes code.
+
+## 7. Out of scope (cannot be evaluated with offline files)
 
 * **Liveness / presentation attacks** (see section 3).
 * Hill-climbing on the score output, template inversion, cross-matching between services.
 * Compromise of the host while the KEK is in memory, side channels, memory disclosure.
 
-## 7. Privacy
+## 8. Privacy
 
 * ECG and EEG are **health data** as well as biometrics (arrhythmias, neurological conditions). Under
   GDPR, biometric data processed to uniquely identify a person is special-category data (Art. 9):
@@ -127,8 +149,8 @@ all reported numbers; min-of-beats is documented as the recommended next change.
 * The Gradio app binds to 127.0.0.1 and creates no public link unless `--share` is passed.
 * All evaluation data are public research datasets (ODC-By). No personal data were collected.
 
-## 8. What a real system would need
+## 9. What a real system would need
 
 Live sensor with presentation-attack detection and challenge-response; cancelable / fuzzy-extractor
-template protection; secure-enclave key storage; rate limiting and lockout; per-beat (min) scoring
-against splicing; audit logging; multi-session enrollment data; an independent security review.
+template protection; secure-enclave key storage; rate limiting and lockout (prototype only in the hardened
+profile); authenticated re-enrollment; freshness / rollback protection for stored records; audit logging; multi-session enrollment data; an independent security review.

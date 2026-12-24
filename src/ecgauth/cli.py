@@ -74,6 +74,11 @@ def _cmd_stage2(a):
 
         write_json(f"{a.out}/enrollment.json", run_enrollment_study(corpus, a.splits, seeds[0]))
         print(f"wrote {a.out}/enrollment.json")
+    if a.study in ("scoring", "all"):
+        from .experiments.scoring_profiles import run_scoring_study
+
+        write_json(f"{a.out}/scoring.json", run_scoring_study(corpus, a.splits, seeds, n_jobs=a.jobs))
+        print(f"wrote {a.out}/scoring.json")
     if a.study in ("multiseed", "all"):
         from .experiments.stage2 import run_stage2
 
@@ -139,7 +144,7 @@ def _cmd_artifacts(a):
 def _cmd_app(a):
     from .application.ui import launch
 
-    launch(a.artifacts, a.data_dir, a.host, a.port, a.share, os.environ.get("ECGAUTH_VAULT_PASSPHRASE"))
+    launch(a.artifacts, a.data_dir, a.host, a.port, a.share, os.environ.get("ECGAUTH_VAULT_PASSPHRASE"), a.profile)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -188,8 +193,8 @@ def main(argv: list[str] | None = None) -> int:
     e.add_argument("--stages", default=None, help="comma-separated subset, e.g. E1,E3")
     e.set_defaults(fn=_cmd_experiments)
 
-    s2 = sub.add_parser("stage2", help="enrollment study and multi-seed / identity-strength / control studies")
-    s2.add_argument("study", choices=["enrollment", "multiseed", "all"])
+    s2 = sub.add_parser("stage2", help="enrollment, attempt-scoring and multi-seed / identity-strength / control studies")
+    s2.add_argument("study", choices=["enrollment", "scoring", "multiseed", "all"])
     s2.add_argument("--ecgid", default="data/raw/ecgiddb")
     s2.add_argument("--cache-dir", default=".cache")
     s2.add_argument("--splits", type=int, default=10)
@@ -249,6 +254,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--host", default="127.0.0.1")
     ap.add_argument("--port", type=int, default=7860)
     ap.add_argument("--share", action="store_true", help="create a PUBLIC Gradio link (uploads are biometric data!)")
+    ap.add_argument("--profile", choices=["standard", "hardened"], default="standard",
+                    help="security profile (see docs/security_profiles.md); fixed for the whole session")
     ap.set_defaults(fn=_cmd_app)
 
     args = p.parse_args(argv)

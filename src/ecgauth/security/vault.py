@@ -58,6 +58,7 @@ from Crypto.Random import get_random_bytes
 FORMAT = "ecgauth-vault/1"
 _DEK_AAD = b"ecgauth/dek/v1|"
 _SECRET_AAD = b"ecgauth/secret/v1|"
+_CHECK_AAD = b"ecgauth/key-check/v1"
 MAX_SECRET_BYTES = 4096
 
 
@@ -157,11 +158,24 @@ class Vault:
                 with os.fdopen(fd, "wb") as f:
                     f.write(get_random_bytes(32))
             kek = kf.read_bytes()
-            header = {"kdf": "keyfile"}
+            header = {**header, "kdf": "keyfile"}
         v = cls(path, kek, header, data["records"])
-        if v.records:                                   # fail fast on a wrong passphrase
-            any_user = next(iter(v.records))
-            _open(v._kek, v.records[any_user]["wrapped_dek"], _DEK_AAD + any_user.encode())
+        # key-check value: a wrong passphrase / key file fails here, even when no secret is stored yet
+        # (otherwise it would surface later as "tampered" templates sealed under the right key)
+        if "key_check" in header:
+            try:
+                _open(v._kek, header["key_check"], _CHECK_AAD)
+            except VaultTamperError as e:
+                raise VaultError("wrong passphrase or key file for this vault") from e
+        else:
+            if v.records:                               # legacy vault: check against a stored record
+                any_user = next(iter(v.records))
+                try:
+                    _open(v._kek, v.records[any_user]["wrapped_dek"], _DEK_AAD + any_user.encode())
+                except VaultTamperError as e:
+                    raise VaultError("wrong passphrase or key file for this vault") from e
+            v.header = {**header, "key_check": _seal(v._kek, b"ecgauth", _CHECK_AAD)}
+            v.save()
         return v
 
     def save(self) -> None:

@@ -49,12 +49,25 @@ narrative report: [docs/stage2_report.md](docs/stage2_report.md).
 * Re-submitting a previously accepted probe is rejected (duplicate check over the last 20 accepted submissions).
 * The app reports quality warnings and a plain-language reason for every decision.
 
+### PR #3 review follow-up
+* **Attempt-scoring study** (`ecgauth stage2 scoring`, `scoring.json`): mean vs min vs second-min of beats, 5 seeds
+  x 10 splits, each rule with its own calibration, ECG-only and fused, subject level and splicing.
+  Min-of-beats cuts 3-of-5 splices from 35% to 8% but raises EER by 1.7 pp and genuine rejection at FAR <= 1% by
+  16.8 pp. Decision and numbers: [docs/security_profiles.md](docs/security_profiles.md).
+* **Security profiles** in the app (`--profile standard|hardened`, operator-selected); `standard` unchanged and default.
+* **Fixed: re-enrollment takeover.** Anyone could tick "replace", re-enroll as a victim and unlock the victim's
+  secret. A replaced enrollment now destroys the old secret; the hardened profile refuses replacement (S10).
+* **Fixed: wrong passphrase on a vault without secrets** surfaced as "tampered templates"; a key-check value now
+  fails immediately. Key-file mode no longer rewrites the header on every open.
+* S9: signal-level splicing through the app; `requires-python` corrected to >= 3.12 (the tested versions).
+* 9 new tests (116 in total).
+
 ### Decided against (evidence in results_stage2.md)
 * Multi-recording enrollment and subject-specific thresholds in the app: no meaningful gain / unstable
   operating points.
 * Adaptive weights as default fusion: never better than the plain calibrated sum.
-* Switching the app to min-of-beats scoring: documented as the recommended next step rather than changing
-  the calibrated decision that all reported numbers use.
+* Min-of-beats as the *only* or default scoring: it is offered as the hardened profile instead, because it costs
+  genuine users and raises zero-effort FAR at the EER threshold (see PR #3 review follow-up).
 
 ## 2.0.0: research and engineering upgrade (branch `project-quality-upgrade`)
 

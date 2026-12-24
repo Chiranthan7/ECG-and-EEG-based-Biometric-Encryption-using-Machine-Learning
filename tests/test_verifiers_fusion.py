@@ -100,3 +100,31 @@ def test_and_or_rules():
     assert fm.decide(raw, "or").tolist() == [True, True, False]
     with pytest.raises(ValueError):
         fm.decide({}, "sum")
+
+
+def test_attempt_scoring_rules():
+    import numpy as np
+    import pytest
+
+    from ecgauth.models.verifiers import make_verifier
+
+    rng = np.random.default_rng(0)
+    X, y = rng.normal(size=(300, 6)), np.repeat(np.arange(30), 10)
+    clean, mixed = X[:5], X[[0, 1, 2, 3, 200]]            # mixed: one sample from another subject
+    s = {}
+    for rule in ("mean", "min", "second_min"):
+        v = make_verifier("lda", attempt_scoring=rule).fit_background(X, y)
+        v.enroll("a", X[:10])
+        s[rule] = v.score([clean, mixed], ["a"])[:, 0]
+    per_sample = make_verifier("lda").fit_background(X, y)
+    per_sample.enroll("a", X[:10])
+    singles = per_sample.score([x[None, :] for x in mixed], ["a"])[:, 0]
+    assert s["min"][1] == pytest.approx(singles.min())                   # min = worst single sample
+    assert s["second_min"][1] == pytest.approx(np.sort(singles)[1])
+    assert s["min"][1] <= s["second_min"][1]
+    knn = make_verifier("knn", attempt_scoring="min").fit_background(X, y)
+    knn.enroll("a", X[:10])
+    with pytest.raises(ValueError, match="mean"):
+        knn.score([clean], ["a"])
+    with pytest.raises(ValueError):
+        make_verifier("lda", attempt_scoring="max")

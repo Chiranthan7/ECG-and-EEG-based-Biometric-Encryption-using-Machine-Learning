@@ -85,7 +85,8 @@ days was found** ([survey](docs/paired_data.md)).
 | | Result |
 |---|---|
 | Duplicate-submission check | catches re-uploads of the enrollment file or an accepted probe (100%); **evaded** by resampling the file by 1% (0% flagged, 100% accepted) or adding 20 dB noise. Not replay or liveness protection |
-| Heartbeat splicing (3 of 5 beats from the attacker) | baseline accepts 39%; **min-of-beats scoring 8%** (at +1.2 pp FRR); beat-consistency check 17% |
+| Heartbeat splicing (3 of 5 beats from the attacker; 5 seeds × 10 splits) | default `standard` profile (mean of beats) accepts **35%**; operator-selectable `hardened` profile (min of beats, own calibration) **8%**, but EER +1.7 pp, zero-effort FAR +1.7 pp at the EER threshold and **+17 pp genuine rejection at FAR ≤ 1%** ([security profiles](docs/security_profiles.md)). Through the app (signal-level splice): 10/25 vs 1/25 accepted |
+| Re-enrollment takeover (found in review) | before: re-enrolling as a victim released the victim's secret; **fixed** (secret destroyed on replacement; hardened profile refuses replacement) |
 | Template substitution (attacker writes the data directory) | v2.0 plaintext store: attacker accepted, secret released. **v2.1: templates sealed with AES-256-GCM, fails closed** |
 | Vault tampering | 10 / 10 cases fail closed |
 
@@ -193,8 +194,12 @@ Threat model, attack matrix, key management and privacy: [docs/threat_model.md](
   plaintext downgrade fail closed.
 * **No liveness:** a different genuine recording of the victim is accepted at the genuine rate; full
   replay of both modalities passes every fusion rule.
-* **Splicing:** the deployed mean-of-beats score tolerates attacker beats; min-of-beats scoring is the
-  measured fix (documented, not yet the default, so all reported numbers stay comparable).
+* **Two security profiles**, fixed by the operator: `standard` (default; mean-of-beats, evidence shown, the
+  basis of every number above) and `hardened` (min-of-beats with its own calibration, no score disclosure,
+  quality gate, lockout after 5 rejections, no re-enrollment from the app). Hardened blocks most splicing but
+  costs genuine users and raises zero-effort FAR at the EER threshold, so it is not the default
+  ([decision](docs/security_profiles.md)). Neither profile stops replay of a complete recording.
+* **Wrong vault passphrase** is detected immediately (key-check value), not later as "tampered templates".
 
 ## Limitations
 
@@ -205,7 +210,8 @@ Threat model, attack matrix, key management and privacy: [docs/threat_model.md](
   people; repeated splits share people, so intervals describe this population.
 * **Operating point:** at FAR ≤ 1%, about a third of genuine attempts are rejected; errors concentrate in a
   few users.
-* **Security:** no liveness, splicing partly accepted, gated key release only, no rate limiting or audit log.
+* **Security:** no liveness or replay protection; splicing accepted under the default profile (35% at 3 of 5 beats);
+  sealed records have no rollback protection; gated key release only; no audit log.
 
 ## Install and reproduce
 
@@ -256,6 +262,12 @@ CI runs the locked environment on Python 3.12 and 3.13, the newest dependencies,
 ecgauth app
 ```
 
+For the hardened security profile:
+
+```bash
+ecgauth app --profile hardened
+```
+
 The app opens at http://127.0.0.1:7860, runs locally (no share link, analytics off) and has four tabs:
 **Enroll** (ID, ECG and/or EEG, optional secret), **Verify** (ECG / EEG / fusion), **Enrolled users** and
 **About & limitations**. Try it with the held-out files in [`demo_samples/`](demo_samples/): enroll with
@@ -277,11 +289,11 @@ src/ecgauth/
   fusion/          calibration, score / decision fusion, missing-modality fallback
   evaluation/      metrics, person bootstrap, corrected resampled t-test
   experiments/     protocol, pipelines, runner E1-E7, enrollment and multi-seed studies, Track D
-  security/        AES-GCM vault + sealer, duplicate check, attacks S1-S8
+  security/        AES-GCM vault + sealer, duplicate check, attacks S1-S10
   application/     inputs, sealed template store, service, Gradio UI, artifacts
   reporting/       figures, diagram, results.md and results_stage2.md generators
   cli.py           `ecgauth` command
-tests/             107 pytest tests (106 offline + 1 slow)
+tests/             116 pytest tests (115 offline + 1 slow)
 experiments/       configs/ and results/ (JSON written by the commands above)
 docs/              methodology, synthetic EEG, paired data, threat model, data / model cards, results, figures
 artifacts/         background models for the app (trained on non-demo persons)

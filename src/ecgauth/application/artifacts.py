@@ -48,6 +48,18 @@ class Artifacts:
     epoch_s: float
     eeg_config: dict
     meta: dict = field(default_factory=dict)
+    # security profiles: name -> {"ecg_scoring": attempt rule, "fusion": FusionModel calibrated for that rule}
+    profiles: dict = field(default_factory=dict)
+
+    def profile(self, name: str) -> dict:
+        if name == "standard" and not self.profiles:          # artifacts built before v2.1
+            return {"ecg_scoring": "mean", "fusion": self.fusion}
+        if name not in self.profiles:
+            raise ValueError(f"unknown security profile {name!r}; available: {sorted(self.profiles) or ['standard']}")
+        return self.profiles[name]
+
+
+PROFILE_SCORING = {"standard": "mean", "hardened": "min"}
 
 
 def build(ecgid_root: str | Path, out_dir: str | Path = "artifacts", demo_dir: str | Path | None = "demo_samples",
@@ -68,12 +80,16 @@ def build(ecgid_root: str | Path, out_dir: str | Path = "artifacts", demo_dir: s
     fit, cal = perm[:n_fit], perm[n_fit:]
     n_unk = len(cal) // 4
     split = Split(seed, fit, cal[n_unk:], cal[:n_unk], [], [])
-    runs = {"ecg": run_ecg(b, split, ecg_verifier, feature_set), "eeg": run_eeg(b, split, eeg_verifier)}
-    dg, dqg, _ = fusion_inputs(runs, "dev", "genuine")
-    dev = {m: (dg[m], dev_impostors(runs[m].dev)) for m in runs}
-    qi = {m: np.concatenate([runs[m].dev.quality[runs[m].dev.pairs()[k][0]] for k in ("enrolled_impostor", "unknown_impostor")])
-          for m in runs}
-    fm = FusionModel.fit(dev, {m: (dqg[m], qi[m]) for m in runs})
+    eeg_run = run_eeg(b, split, eeg_verifier)
+    profiles = {}
+    for name, scoring in PROFILE_SCORING.items():        # each attempt-scoring rule gets its own calibration
+        runs = {"ecg": run_ecg(b, split, ecg_verifier, feature_set, scoring=scoring), "eeg": eeg_run}
+        dg, dqg, _ = fusion_inputs(runs, "dev", "genuine")
+        dev = {m: (dg[m], dev_impostors(runs[m].dev)) for m in runs}
+        qi = {m: np.concatenate([runs[m].dev.quality[runs[m].dev.pairs()[k][0]]
+                                 for k in ("enrolled_impostor", "unknown_impostor")]) for m in runs}
+        profiles[name] = {"ecg_scoring": scoring, "fusion": FusionModel.fit(dev, {m: (dqg[m], qi[m]) for m in runs})}
+    fm = profiles["standard"]["fusion"]
     ev = make_verifier(ecg_verifier).fit_background(*b.ecg_background(fit, feature_set))
     gv = make_verifier(eeg_verifier).fit_background(*b.eeg_background(fit))
     cfg = GeneratorConfig.scenario(scenario, duration_s=20.0).to_dict()
@@ -84,7 +100,12 @@ def build(ecgid_root: str | Path, out_dir: str | Path = "artifacts", demo_dir: s
                           "ecg_verifier": ecg_verifier, "eeg_verifier": eeg_verifier,
                           "thresholds_llr": {m: mm.thresholds.as_dict() for m, mm in fm.modalities.items()},
                           "fused_thresholds_llr": {r: t.as_dict() for r, t in fm.fused_thresholds.items()},
-                          "fusion_weights": fm.weights})
+                          "fusion_weights": fm.weights,
+                          "profiles": {n: {"ecg_scoring": p["ecg_scoring"],
+                                           "thresholds_llr": {m: mm.thresholds.as_dict() for m, mm in p["fusion"].modalities.items()},
+                                           "fused_thresholds_llr": {r: t.as_dict() for r, t in p["fusion"].fused_thresholds.items()}}
+                                       for n, p in profiles.items()}},
+                    profiles=profiles)
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
     joblib.dump(art, out / "ecgauth_artifacts.joblib", compress=3)

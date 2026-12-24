@@ -119,7 +119,7 @@ surveyed; restricted datasets were not requested.
 * Determinism re-checked: Track D and realism outputs regenerated through the CLI match the exploratory
   runs in all 9,207 and 1,078 values; the main suite's E1 matches Stage 1 exactly (250 values); the main
   suite's E3 equals the seed-0 rows of the multi-seed study (320 values, two code paths).
-* 107 tests (19 new): statistics, aligned pairing, session-fingerprint guard, new fusion rules, sealed
+* 107 tests at the end of Stage 2 (19 new; 116 after the PR review): statistics, aligned pairing, session-fingerprint guard, new fusion rules, sealed
   store, template substitution, repeat-submission rejection, decision explanations, quality warnings.
 
 ## 8. Application (Phase 8)
@@ -152,7 +152,7 @@ Multi-session enrollment was not added because Phase 2 showed no benefit.
 | 1 | High (scientific) | No real multi-day paired ECG + EEG; multimodal gains exist only in simulation and were not reproduced on real single-session data | open – future data collection ([paired_data.md](paired_data.md)) |
 | 2 | High (scientific) | Synthetic EEG is distinguishable from real EEG; session variability uncalibrated | documented; sensitivity analysis provided |
 | 3 | High (security) | No liveness / replay protection; full replay accepted | documented; needs hardware |
-| 4 | Medium (security) | Heartbeat splicing accepted (39% at 3 of 5) with the deployed mean-of-beats score | fix measured (min-of-beats); not yet default |
+| 4 | Medium (security) | Heartbeat splicing accepted (35-39% at 3 of 5) with the default mean-of-beats score | mitigated optionally: hardened profile (8%), at a measured cost ([security_profiles.md](security_profiles.md)) |
 | 5 | Medium (security) | Key-file mode stores the KEK next to the vault; no rate limiting, lockout, key rotation or audit log | documented; passphrase mode recommended |
 | 6 | Medium (statistics) | 90 persons, 20 multi-day; corrected tests are approximate and conservative; results describe this population | documented |
 | 7 | Medium (usability) | FRR 36% at FAR ≤ 1% | operating-point trade-off documented |
@@ -161,3 +161,6 @@ Multi-session enrollment was not added because Phase 2 showed no benefit.
 | 10 | Low | Track D1 extra fusion rules are post hoc | labelled as such |
 | 11 | Low | `stage2.json` is 5.4 MB (per-split rows kept so CIs can be recomputed) | accepted |
 | 12 | Info | GitHub "About" description/topics must be set by the owner (this environment cannot change repository settings) | text provided in the final report |
+| 13 | Fixed (review) | Re-enrollment takeover: replacing an enrollment kept the previous owner's secret | fixed + regression test; hardened refuses replacement |
+| 14 | Medium (security) | Sealed templates/vault records can be rolled back to an older version of the same user | open, documented |
+| 15 | Low | Standard profile discloses LLR evidence (score oracle) and has no attempt limit | hardened profile only |
