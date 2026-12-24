@@ -4,3 +4,13 @@ __pycache__/
 __MACOSX/
 # extracted copy of data/ECG_EEG_DATASET.zip (created by the notebook)
 data/ECG_EEG_DATASET/
+
+# raw downloaded datasets, generated data, caches, app state
+data/raw/
+data/generated/
+.cache/
+app_data/
+experiments/runs/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/

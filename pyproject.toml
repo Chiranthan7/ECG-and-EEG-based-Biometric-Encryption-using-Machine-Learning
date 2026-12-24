@@ -1,0 +1,52 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ecgauth"
+version = "2.0.0"
+description = "Research prototype: multimodal ECG + EEG biometric verification (real ECG, synthetic EEG) with open-set evaluation, fusion, robustness and security analysis."
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.11"
+authors = [
+  { name = "C M Chiranthan Gowda" },
+  { name = "Anand Naik H" },
+  { name = "Amogh G" },
+  { name = "Om Arya B S" },
+]
+dependencies = [
+  "numpy>=1.26",
+  "scipy>=1.11",
+  "pandas>=2.1",
+  "scikit-learn>=1.4",
+  "wfdb>=4.1",
+  "PyWavelets>=1.5",
+  "pycryptodome>=3.19",
+  "matplotlib>=3.8",
+  "PyYAML>=6.0",
+  "joblib>=1.3",
+]
+
+[project.optional-dependencies]
+app = ["gradio>=4.44"]
+dev = ["pytest>=8.0", "ruff>=0.5"]
+
+[project.scripts]
+ecgauth = "ecgauth.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+markers = ["slow: tests that need downloaded data or take more than a few seconds"]
+
+[tool.ruff]
+line-length = 110
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP"]
+ignore = ["E501"]
