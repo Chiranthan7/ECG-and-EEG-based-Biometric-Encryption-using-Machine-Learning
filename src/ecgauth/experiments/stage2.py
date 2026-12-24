@@ -207,7 +207,7 @@ def _track_b_split(sp, scenario_settings: list[tuple[str, dict]], controls: bool
     for label, over in scenario_settings:
         corpus = build_eeg_corpus("C", sp.seed, N_EEG_SUBJECTS, 3, **over)
         run = run_eeg_standalone(corpus, sp, EEG_VERIFIER)
-        base = {"split": sp.seed, "master_seed": sp.seed // 1000, "setting": label, **over}
+        base = {"split": sp.seed, "master_seed": sp.seed // 1000 - 10_000, "setting": label, **over}   # Track B split seeds are offset by 10 000
         rows.append({**base, "method": "eeg_lda", **_row_single(evaluate_single(run))})
         if controls:
             p = _null_permutation(run, N_PERM, sp.seed)
@@ -340,7 +340,11 @@ def run_stage2(corpus, out_path, n_splits: int = 10, seeds=SEEDS, n_jobs: int = 
         person_ci[f"scenario_{s}"] = {"splits": len(rs),
                                       "ci_below_zero": int(sum(r["delta_vs_ecg_bal_ci"][1] < 0 for r in rs)),
                                       "ci_above_zero": int(sum(r["delta_vs_ecg_bal_ci"][0] > 0 for r in rs))}
+    sweep_c = aggregate([r for r in rows_c if r["master_seed"] == seeds[0] and r.get("session_mode") == "independent"])
+    sweep_b = aggregate([r for r in rows_b if r["master_seed"] == seeds[0]])
     res = {"design": __doc__, "seeds": list(seeds), "n_splits_per_seed": n_splits,
+           "sweeps_seed0": {"track_c": sweep_c, "track_b": sweep_b,
+                            "note": f"identity-strength and session-variability sweeps: master seed {seeds[0]} only"},
            "persons": {"n_train_dev": n_train, "n_test_eval": n_test},
            "track_c": {"table": aggregate(rows_c), "paired_tests": tests, "person_bootstrap_sum_vs_ecg": person_ci,
                        "per_split": rows_c},

@@ -88,6 +88,8 @@ def waveform_features(beats: Beats, target_fs: float = 100.0) -> np.ndarray:
     w = _znorm(beats.waves)
     # average over each decimation block (anti-aliased downsampling)
     n = (w.shape[1] // step) * step
+    if len(w) == 0:                                   # no accepted beats: empty feature matrix
+        return np.zeros((0, n // step))
     return w[:, :n].reshape(len(w), -1, step).mean(axis=2)
 
 

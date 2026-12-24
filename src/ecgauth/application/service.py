@@ -39,7 +39,9 @@ MODES = ("ecg", "eeg", "fusion")
 MIN_ENROLL_BEATS = 10
 MIN_ENROLL_EPOCHS = 3
 HISTORY_MAX = 20
-LOW_ECG_SNR_DB = 10.0
+# warning thresholds = roughly the worst 5 % of ECG-ID recordings (beat SNR 5th percentile 7.1 dB;
+# 3 % of recordings have < 70 % of detected beats passing quality control)
+LOW_ECG_SNR_DB = 7.0
 LOW_ECG_ACCEPT_FRACTION = 0.7
 LOW_EEG_CLEAN_FRACTION = 0.5
 SIM_THRESHOLD = {"ecg": 0.9995, "eeg": 0.99999}

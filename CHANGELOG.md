@@ -1,5 +1,61 @@
 # Changelog
 
+## 2.1.0: Stage 2 - verification, corrected statistics, real paired data, security fixes
+
+Stage 2 started with an independent re-verification of 2.0.0. It found and corrected methodological
+errors, so **several 2.0.0 numbers are superseded** (listed below). Full list and reasoning:
+[docs/methodology.md, section 8](docs/methodology.md#8-stage-2-verification-errors-found-and-how-they-were-corrected);
+narrative report: [docs/stage2_report.md](docs/stage2_report.md).
+
+### Corrected
+* **Track C pairing**: one synthetic EEG recording per ECG recording, each an independent EEG session
+  (2.0.0 reused EEG epochs up to 11 times and ignored the ECG day). A same-day-session variant is kept
+  only as a sensitivity analysis because it creates a session fingerprint at lambda = 0.
+* **Split seeds** now depend on the master seed.
+* **Statistics**: person-balanced EER, person-level bootstrap, Nadeau-Bengio corrected resampled t-test.
+  The 2.0.0 fusion p-values (0.004 / 0.002, Wilcoxon over overlapping splits) were anti-conservative;
+  with the corrected test the fusion gains in scenarios C and D are consistent in direction (41/50 and
+  46/50 splits, all 5 seeds) but not statistically significant.
+* The 2.0.0 claim that feature-level fusion gains at lambda = 0 are a "representation artefact" no longer
+  holds under the corrected pairing (no gain at lambda = 0).
+* "Enrollment-replay detection" renamed **duplicate-submission check**; its scope is documented and its
+  evasion measured.
+* EEG calibration provenance stated precisely (60 recordings of 30 subjects).
+* Lock file: complete transitive pins (93 packages), installable with `--no-deps` on Python 3.12 and 3.13.
+
+### Added
+* **Enrollment study**: single vs two-recording, multi-template, quality-aware, Z-norm subject-specific
+  thresholds (with a held-out-cohort control), exploratory multi-session; timing.
+* **Multi-seed study** (5 seeds x 10 splits) for Tracks B and C; identity-strength sweep (8 values);
+  session-variability sweep; EEG shortcut controls (label permutation, random identity assignment,
+  generator metadata, signal-quality index, session-index leakage).
+* **Held-out realism validation** of the EEG generator against eegmmidb S031-S060 (PSD, band powers,
+  temporal statistics, correlations, artefacts, alpha reactivity, consistency, classifier two-sample test).
+* **Track D: real paired ECG + EEG** - D1 MIT-BIH Polysomnographic Database (sleep, 11 subjects),
+  D2 EEG During Mental Arithmetic Tasks (awake, 31 subjects, full Track C pipeline), with chimeric
+  re-pairing controls; survey of paired datasets ([docs/paired_data.md](docs/paired_data.md)).
+* Fusion rules: **adaptive** (quality-dependent learned weights) and **sum + per-modality floor**
+  (against single-modality compromise); permuted-EEG score-fusion control; cross-day breakdowns.
+* Security S5 (duplicate-check evasion), S7 (heartbeat splicing: mechanism and 6 defences), S8 (template
+  substitution).
+* CLI: `stage2`, `paired-real`, `validate-eeg-heldout`; downloads `eeg-heldout`, `eegmat`, `slpdb`.
+* Generated report `docs/results_stage2.md` and 9 Stage-2 figures.
+* 19 new tests (107 in total).
+
+### Security fixes
+* Templates, duplicate-check fingerprints and submission history are **sealed with AES-256-GCM** under an
+  HKDF subkey of the vault KEK, bound to the user ID. In 2.0.0 an attacker with write access to the data
+  directory could copy their own template onto a victim's file and unlock the victim's secret (S8).
+* Re-submitting a previously accepted probe is rejected (duplicate check over the last 20 accepted submissions).
+* The app reports quality warnings and a plain-language reason for every decision.
+
+### Decided against (evidence in results_stage2.md)
+* Multi-recording enrollment and subject-specific thresholds in the app: no meaningful gain / unstable
+  operating points.
+* Adaptive weights as default fusion: never better than the plain calibrated sum.
+* Switching the app to min-of-beats scoring: documented as the recommended next step rather than changing
+  the calibrated decision that all reported numbers use.
+
 ## 2.0.0: research and engineering upgrade (branch `project-quality-upgrade`)
 
 The v1 notebook, its results, figures and demo files are preserved unchanged in

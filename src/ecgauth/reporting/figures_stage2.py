@@ -28,7 +28,8 @@ def _mci(row, key, ci="ci95_naive"):
 
 # ------------------------------------------------------------------ identity strength
 def fig_lambda(s2: dict, out: Path):
-    tc, tb = s2["track_c"]["table"], s2["track_b"]["table"]
+    sw = s2.get("sweeps_seed0", {})
+    tc, tb = sw.get("track_c", s2["track_c"]["table"]), sw.get("track_b", s2["track_b"]["table"])
     lam_settings = []
     for r in tc:
         if r["method"] == "score_sum" and (r["setting"].startswith("lambda_") or r["setting"].startswith("scenario_")):
@@ -46,7 +47,7 @@ def fig_lambda(s2: dict, out: Path):
     ax.axhline(0.5, color=MUTED, lw=0.8, ls=":")
     ax.set_xlabel("identity strength lambda (0 = no stable subject information, 1 = real between-subject spread)")
     ax.set_ylabel("EER vs never-enrolled")
-    ax.set_title("EEG alone: error falls smoothly with lambda (all seeds pooled at A-D)")
+    ax.set_title("EEG alone: error falls smoothly with lambda (seed 0, 10 splits per point)")
     ax.legend(fontsize=8)
     ax = axes[1]
     for meth, key, col, lab in (("ecg_only", "eer_unk", C_ECG, "ECG only (all probes)"),
@@ -104,13 +105,13 @@ def fig_multiseed(s2: dict, out: Path):
     ax.set_xticks(range(4), [f"scenario {s}" for s in scen])
     ax.set_ylabel("EER(fusion) - EER(ECG only)  [< 0: fusion better]")
     ax.set_title("Paired difference, corrected repeated-split 95% CI (all 50 splits)")
-    ax.legend(fontsize=7, loc="lower left")
+    ax.legend(fontsize=7, ncol=2, loc="upper center", bbox_to_anchor=(0.5, -0.1))
     fig.tight_layout()
     _save(fig, out, "s2_multiseed_fusion.png")
 
 
 def fig_controls(s2: dict, out: Path):
-    tb = s2["track_b"]["table"]
+    tb = s2.get("sweeps_seed0", {}).get("track_b", s2["track_b"]["table"])
     scen = ["A", "B", "C", "D"]
     items = [("eeg_lda", "EEG features (LDA)", C_EEG, "eer_unk"), ("control:sqi_only", "Signal-quality index only", C_ALT, "eer_unk"),
              ("control:generator_metadata_only", "Generator metadata only", C_GREY, "eer_unk"),
@@ -132,7 +133,8 @@ def fig_controls(s2: dict, out: Path):
 
 
 def fig_session_var(s2: dict, out: Path):
-    tc, tb = s2["track_c"]["table"], s2["track_b"]["table"]
+    sw = s2.get("sweeps_seed0", {})
+    tc, tb = sw.get("track_c", s2["track_c"]["table"]), sw.get("track_b", s2["track_b"]["table"])
     vs = [0.5, 1.0, 2.0, 4.0]
     lab = lambda v: "scenario_C" if v == 1.0 else f"session_var_{v}"  # noqa: E731
     fig, ax = plt.subplots(figsize=(6.4, 3.9))

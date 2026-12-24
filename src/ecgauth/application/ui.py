@@ -65,6 +65,9 @@ def _fmt_decision(d) -> str:
 
 
 def build_ui(service: AuthService):
+    import os
+
+    os.environ.setdefault("GRADIO_ANALYTICS_ENABLED", "False")    # local only: no telemetry / version pings
     import gradio as gr
 
     def do_enroll(uid, ecg, eeg, secret, replace):
@@ -104,7 +107,7 @@ def build_ui(service: AuthService):
                                                          f"{'yes' if u['secret_locked'] else 'no'}; enrolled {u['created']}")
                          for u in us)
 
-    with gr.Blocks(title="ECG + EEG biometric verification (research prototype)") as demo:
+    with gr.Blocks(title="ECG + EEG biometric verification (research prototype)", analytics_enabled=False) as demo:
         gr.Markdown("# ECG + EEG biometric verification — research prototype\n"
                     "Real ECG (PhysioNet ECG-ID) + **synthetic EEG**. Try the files in `demo_samples/`: enroll with "
                     "`*_enroll_*`, verify with `*_verify_*`, and claim someone else's ID to see an impostor rejected.")

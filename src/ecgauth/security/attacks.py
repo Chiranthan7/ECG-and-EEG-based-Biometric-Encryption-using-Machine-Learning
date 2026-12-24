@@ -88,6 +88,10 @@ def s5_duplicate_detector_scope(ecgid_root, cache_dir=".cache", n_splits: int = 
             for kind, s in subs.items():
                 _, bt = process_record(s, raw.fs)
                 good = bt.good
+                if len(good.quality) == 0:                 # nothing usable: rejected, not flagged
+                    rows[kind].append({"flagged": False, "max_sim": 0.0, "attempts_accepted": 0.0,
+                                       "recording_accepted": False})
+                    continue
                 digest = replay.file_digest(s.tobytes())
                 chk = replay.check(fp, digest, waveform_features(good))
                 X = extract(good, "waveform")

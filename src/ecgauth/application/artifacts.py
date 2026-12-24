@@ -20,7 +20,7 @@ import joblib
 import numpy as np
 
 from .. import __version__
-from ..experiments.data import build_ecg_corpus, build_eeg_corpus
+from ..experiments.data import build_aligned_eeg_corpus, build_ecg_corpus
 from ..experiments.pipeline import dev_impostors, fusion_inputs, run_ecg, run_eeg
 from ..experiments.protocol import ProtocolBuilder, Split
 from ..fusion.fusion import FusionModel
@@ -58,8 +58,9 @@ def build(ecgid_root: str | Path, out_dir: str | Path = "artifacts", demo_dir: s
         for r in corpus:
             r.features[feature_set] = np.hstack([r.features[p] for p in feature_set.split("+")])
     held_out = set(DEMO_PERSONS) | {DEMO_OUTSIDER}
-    eeg = build_eeg_corpus(scenario, seed, n_subjects=len({r.person for r in corpus}))
-    b = ProtocolBuilder(corpus, k_beats, eeg, pairing_seed=seed)
+    # same construction as Track C: one independent 20-s synthetic EEG session per ECG recording
+    eeg = build_aligned_eeg_corpus(corpus, scenario, seed=seed, pairing_seed=seed, duration_s=20.0)
+    b = ProtocolBuilder(corpus, k_beats, eeg)
     persons = sorted(p for p, n in b.records_per_person().items() if p not in held_out and n >= 2)
     rng = child_rng(seed, "artifact-split")
     perm = list(rng.permutation(persons))
@@ -75,7 +76,7 @@ def build(ecgid_root: str | Path, out_dir: str | Path = "artifacts", demo_dir: s
     fm = FusionModel.fit(dev, {m: (dqg[m], qi[m]) for m in runs})
     ev = make_verifier(ecg_verifier).fit_background(*b.ecg_background(fit, feature_set))
     gv = make_verifier(eeg_verifier).fit_background(*b.eeg_background(fit))
-    cfg = GeneratorConfig.scenario(scenario).to_dict()
+    cfg = GeneratorConfig.scenario(scenario, duration_s=20.0).to_dict()
     art = Artifacts(__version__, datetime.now(UTC).isoformat(timespec="seconds"), feature_set, ev.without_templates(),
                     gv.without_templates(), fm, k_beats, 4.0, cfg,
                     meta={"background_persons": fit, "calibration_persons": cal, "demo_persons": list(DEMO_PERSONS),
@@ -107,7 +108,7 @@ def export_demo_samples(b: ProtocolBuilder, cfg: dict, seed: int, demo_dir: str 
     for person in (*DEMO_PERSONS, DEMO_OUTSIDER):
         recs = b.by_person[person]
         subj = b.pairing[person]
-        for role, rec, ses in (("enroll", recs[0], 0), ("verify", recs[1], 1)):
+        for role, rec, ses in (("enroll", recs[0], 0), ("verify", recs[1], 1)):    # = Track C slots 0 and 1
             if role == "enroll" and person == DEMO_OUTSIDER:
                 continue
             src = Path(ecgid_root) / person / rec.record

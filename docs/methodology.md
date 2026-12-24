@@ -49,6 +49,7 @@ information, graceful degradation, resistance to single-modality compromise.
 | **A** | Real ECG (ECG-ID) | Real ECG verification performance (within the dataset's limits) |
 | **B** | Synthetic EEG | Behaviour of EEG verification under controlled identity strength |
 | **C** | Real ECG + synthetic EEG, chimeric pairing | Behaviour of fusion methods under controlled conditions. **Not** real multimodal performance |
+| **D** | Real ECG + real EEG recorded together (one session / one night) | Whether the pipeline and fusion behave on genuinely paired human data ([paired_data.md](paired_data.md)) |
 
 ## 3. Protocol
 
@@ -65,8 +66,9 @@ information, graceful degradation, resistance to single-modality compromise.
 * `unknown`: evaluation persons who never enroll and claim to be enrolled users
   (never-enrolled impostors). This is the realistic attack on a closed-set model.
 
-**Attempts.** ECG: 5 consecutive accepted beats (about 4 s). EEG: one 4-s epoch. Track C pairs attempt j
-of an ECG recording with epoch j of the paired EEG session. A probe recording yields several
+**Attempts.** ECG: 5 consecutive accepted beats (about 4 s). EEG: one 4-s epoch. Track C gives every
+ECG recording its own 20-s synthetic EEG recording, generated as an independent session of the paired
+synthetic subject, and pairs attempt j with epoch j of that recording (see section 8). A probe recording yields several
 attempts; metrics are attempt-level. The application decides a whole upload by a majority of
 calibrated attempts.
 
@@ -78,9 +80,11 @@ is fitted on development subjects; evaluation subjects are only scored. The EEG 
 calibration uses a different database (eegmmidb), never the evaluation data.
 
 **Metrics.** FAR and FRR at the fixed development thresholds, EER and ROC-AUC (threshold-free),
-d′, per-user EER, Wilson intervals for pooled proportions and t-intervals over
-repetitions. Paired comparisons over repetitions use the mean difference with a t-interval
-and the Wilcoxon signed-rank test (10 repetitions: the smallest attainable two-sided p is 0.002).
+d′, per-user EER; a **person-balanced EER** (every person weighs the same, however many attempts
+they contribute) with a **person-level bootstrap** CI; Wilson intervals for pooled proportions and
+t-intervals over repetitions. Paired comparisons over repetitions are reported with the
+**Nadeau-Bengio corrected resampled t-test** (section 8); the naive t-interval and Wilcoxon test are
+kept in the JSON for comparison only.
 
 ## 4. Model selection rule (and one correction)
 
@@ -125,3 +129,41 @@ See the code docstrings (`signal/ecg.py`, `features/ecg.py`, `signal/eeg.py`,
   could perform differently.
 * Cross-day estimates rest on 20 persons.
 * Track C differences are properties of the simulation, not of real EEG.
+
+## 8. Stage-2 verification: errors found and how they were corrected
+
+An independent re-check of the Stage-1 branch (re-deriving dataset counts from the raw headers,
+recomputing EERs with scikit-learn, re-aggregating per-split values, and reading the protocol code)
+confirmed the dataset facts (90 persons, 310 recordings, 20 multi-day persons, all SHA-256 sums),
+the disjointness of all subject roles in all splits, that thresholds/calibration/fusion/model choice
+use development persons only, that enrollment recordings never appear as probes, and that
+never-enrolled persons never enter any background model. It also found the following problems.
+
+| # | Problem | Effect | Correction |
+|---|---|---|---|
+| 1 | **Track C reused EEG epochs**: probe attempts from *different* ECG recordings were paired with the same EEG epoch (660 attempts used 361 epochs; one epoch 11 times). | Correlated attempts; EEG evidence counted repeatedly. | One synthetic EEG recording per ECG recording (`build_aligned_eeg_corpus`); max reuse is now 2 (one recording's 20 s vs its beats). |
+| 2 | **Track C ignored the ECG day**: EEG sessions were assigned by probe rank, so "same-day" ECG probes had cross-session EEG and vice versa. | Same-day/cross-day labels meaningless for fusion. | EEG follows the ECG recording. |
+| 3 | A first fix (same-day recordings share one EEG session) created a **session fingerprint**: at λ = 0 same-day EEG matched its session with 7-10% EER. | Fusion gains without any identity. | Main protocol: every EEG recording is an independent session; the same-day-session variant is reported only as a sensitivity analysis. |
+| 4 | **Split seeds ignored the master seed** (`Split.seed = k`). | "Different seeds" would have reused the same EEG generator seeds and pairings. | `seed = master_seed * 1000 + k`. |
+| 5 | **Statistical unit.** Confidence intervals were t-intervals over 10 splits that share persons, and attempts per person range from 4 to 93. | Intervals and Wilcoxon p-values were anti-conservative; pooled EERs are dominated by a few people. | Person-balanced EER + person bootstrap; corrected resampled t-test (variance factor 1/J + n_test/n_train, with persons as the unit). Stage-1 p-values (0.004, 0.002) are superseded. |
+| 6 | **"Replay detection 89/89"** measured detection of a near-lossless copy (0.5 µV noise) of the *enrollment* file. | Called replay detection; it is duplicate-file detection, evaded by resampling the file by 1 %. | Renamed duplicate-submission check; extended to previously accepted submissions; evasion measured (S5). |
+| 7 | **"Identical results in two runs"** shows deterministic execution, not stability. | Stability unknown. | 5 master seeds x 10 splits (`stage2.json`). |
+| 8 | **Lock file** pinned only direct dependencies; CI did not use it. | Results not reproducible from the lock alone. | Full transitive lock (93 packages); CI installs it with `--no-deps` on 3.12 and 3.13. |
+| 9 | **Templates stored in plaintext without integrity**. | Anyone who can write the data directory can substitute their template and unlock the victim's secret (demonstrated, S8). | Templates sealed with AES-256-GCM under an HKDF subkey of the vault KEK, bound to the user ID. |
+| 10 | "Calibrated on **30 real EEG recordings**" | Imprecise: 60 recordings (R01 + R02) of 30 subjects; the "validation" compared with the same data. | Wording fixed; independent validation on 30 held-out subjects (S031-S060). |
+| 11 | The EEG **signal-quality index carries subject information** (it depends on EEG amplitude). | Quality-weighted fusion partly uses identity, not only quality. | Measured (control `sqi_only`) and documented. |
+
+### Statistics used from Stage 2 on
+
+* **Person-balanced EER**: comparisons are weighted by 1 / (number of comparisons of the same probe
+  owner), so each person contributes equally to genuine and to impostor error rates.
+* **Person bootstrap**: persons (probe owners) are resampled with replacement; genuine and impostor
+  comparisons of a resampled person keep their multiplicity. Used for single-split CIs and for paired
+  per-split differences.
+* **Corrected resampled t-test** (Nadeau & Bengio 2003): for J paired split differences d_j,
+  Var(mean d) ≈ (1/J + n_test/n_train) s². Here n_test/n_train ≈ 46/44, so the corrected standard
+  error is ≈ 3.4 times the naive one. It is still an approximation (it treats the 90 ECG-ID persons as
+  the population); conclusions are drawn only when it, the per-seed results and the person bootstrap agree.
+* **Multi-seed**: 5 master seeds (splits, ECG-EEG pairing and EEG generator seed change; the 90 persons
+  do not). Reported as the spread of per-seed means; this measures protocol randomness, not
+  sampling of a new population.

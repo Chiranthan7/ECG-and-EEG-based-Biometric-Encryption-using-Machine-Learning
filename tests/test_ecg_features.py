@@ -47,3 +47,13 @@ def test_sample_entropy_edge_cases():
 def test_legacy_mean_frequency_duplicates_centroid(beats):
     X = F.legacy_features(beats)
     np.testing.assert_allclose(X[:, 20], X[:, 21])   # documented v1 redundancy
+
+
+def test_waveform_features_of_an_empty_beat_set_is_empty():
+    import numpy as np
+
+    from ecgauth.features.ecg import waveform_features
+    from ecgauth.signal.ecg import Beats
+
+    b = Beats(np.zeros((0, 350)), np.zeros(0, int), np.zeros(0), np.zeros(0), np.zeros(0), np.zeros(0, bool), 500.0, 125)
+    assert waveform_features(b).shape == (0, 70)

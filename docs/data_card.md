@@ -23,11 +23,26 @@
 
 ## Pairing (Track C)
 
-ECG persons are paired with synthetic EEG subjects by a random permutation per repetition.
-ECG enrollment ↔ EEG session 0, ECG probe recordings ↔ EEG sessions 1-2, attempt window j ↔
-EEG epoch j. **This is a chimeric (simulated) multimodal dataset.** No result from it
+ECG persons are paired with synthetic EEG subjects by a random permutation per repetition. Since
+Stage 2, **every ECG recording gets its own 20-s synthetic EEG recording, generated as an independent
+session** of the paired subject (attempt window j ↔ EEG epoch j). Stage 1 reused EEG epochs across
+recordings and ignored the ECG day; see [methodology.md](methodology.md#8-stage-2-verification-errors-found-and-how-they-were-corrected).
+**This is a chimeric (simulated) multimodal dataset.** No result from it
 validates real paired ECG + EEG biometrics (Poh & Bengio 2006 discuss when chimeric
 evaluation is and is not representative).
+
+## Additional datasets (Stage 2)
+
+| | Held-out EEG (realism check) | Track D1: real paired, sleep | Track D2: real paired, awake |
+|---|---|---|---|
+| Source | PhysioNet eegmmidb 1.0.0, subjects **S031-S060**, R01/R02 (never used for calibration) | PhysioNet **MIT-BIH Polysomnographic Database** 1.0.0 (`slpdb`) | PhysioNet **EEG During Mental Arithmetic Tasks** 1.0.0 (`eegmat`; Zyma et al. 2019) |
+| Licence | ODC-By 1.0 | ODC-By 1.0 | ODC-By 1.0 |
+| People | 30 | 11 of 16 (records with the C3-O1 derivation), men 32-56 y with sleep apnoea | 31 of 36 healthy students (exclusions: 1 short rest recording, 4 flat ECG leads) |
+| Signals | 10 of 64 EEG channels, 160 Hz | ECG + 1 EEG (C3-O1), 250 Hz, one night, 30-s sleep stages | 10 of 19 EEG channels + 1 ECG channel, 500 Hz, one session (rest + task) |
+| Stored in repo | no (summary results only) | no | no |
+| Access | `ecgauth download eeg-heldout` | `ecgauth download slpdb` | `ecgauth download eegmat` |
+
+None of these has ECG + EEG on more than one day; see [paired_data.md](paired_data.md) for the full survey.
 
 ## Known biases and limits
 
@@ -37,10 +52,13 @@ evaluation is and is not representative).
   Cross-day results rest on 20 persons.
 * 20-s recordings limit enrollment to about 20 beats.
 * The EEG reference has one session per subject, so day-to-day EEG variability is assumed.
+* The real paired datasets are single-session/single-night, small (31 and 11 people) and differ in
+  population (students; sleep-apnoea patients) and state (awake; asleep) from ECG-ID.
 
 ## Privacy
 
 ECG is biometric **and** health data (GDPR Art. 9 special-category data when used for
 unique identification). Only public research data are used. The application stores
-templates and replay fingerprints, never raw uploads; both are still biometric data.
+templates and duplicate-check fingerprints (encrypted at rest since v2.1), never raw uploads;
+both are still biometric data.
 See [threat_model.md](threat_model.md).

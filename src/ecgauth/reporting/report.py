@@ -133,8 +133,10 @@ def render(results_dir: str | Path = "experiments/results") -> str:
     if (rd / "security.json").exists():
         s = read_json(rd / "security.json")
         s1 = s["S1_replay"]
-        L += ["## Security evaluation", "", "### Enrollment-replay detection (S1)", "",
-              _table(["modality", "re-encoded enrollment replays flagged", "fresh genuine probes falsely flagged"],
+        L += ["## Security evaluation", "", "### Duplicate detection of the enrollment file (S1)", "",
+              "A near-lossless copy (0.5 uV noise) of the enrollment recording is re-submitted. This is duplicate-file "
+              "detection, not replay or liveness protection; see S5 in results_stage2.md for how easily it is evaded.", "",
+              _table(["modality", "re-encoded enrollment copies flagged", "fresh genuine probes falsely flagged"],
                      [["ECG (real)", f"{s1['ecg']['replays_flagged']}/{s1['ecg']['replays']}",
                        f"{s1['ecg']['fresh_probes_flagged']}/{s1['ecg']['fresh_probes']} (max similarity {s1['ecg']['fresh_max_similarity_max']:.5f} vs threshold {s1['ecg']['threshold']})"],
                       ["EEG (synthetic)", f"{s1['eeg_synthetic']['replays_flagged']}/{s1['eeg_synthetic']['replays']}",

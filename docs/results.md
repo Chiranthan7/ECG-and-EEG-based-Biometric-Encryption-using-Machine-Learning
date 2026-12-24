@@ -68,35 +68,35 @@ All rates are attempt-level, mean over repeated subject splits with a 95% t-inte
 
 | scenario | verifier | dev EER | EER enrolled | EER never-enrolled |
 |---|---|---|---|---|
-| A | knn | 49.1% [47.6, 50.5] | 50.0% [48.8, 51.2] | 49.4% [48.2, 50.5] |
-| A | lda | 48.3% [45.6, 50.9] | 50.3% [49.1, 51.6] | 50.4% [49.2, 51.7] |
-| A | zscore | 49.7% [48.2, 51.3] | 50.1% [49.0, 51.3] | 49.6% [48.6, 50.6] |
-| B | knn | 42.7% [41.1, 44.2] | 42.6% [41.5, 43.7] | 42.4% [41.4, 43.3] |
-| B | lda | 37.1% [34.5, 39.6] | 36.6% [34.7, 38.6] | 36.8% [34.9, 38.8] |
-| B | zscore | 42.5% [41.1, 44.0] | 42.6% [41.3, 43.8] | 42.3% [41.3, 43.3] |
-| C | knn | 32.3% [30.9, 33.8] | 32.2% [31.2, 33.1] | 32.2% [30.4, 33.9] |
-| C | lda | 24.3% [21.8, 26.7] | 24.2% [22.0, 26.3] | 24.4% [21.6, 27.2] |
-| C | zscore | 31.8% [30.3, 33.3] | 31.7% [30.8, 32.6] | 31.4% [30.0, 32.9] |
-| D | knn | 20.8% [19.0, 22.7] | 21.8% [21.1, 22.5] | 21.9% [19.6, 24.2] |
-| D | lda | 12.7% [10.7, 14.7] | 13.7% [12.0, 15.5] | 14.2% [11.4, 17.1] |
-| D | zscore | 20.0% [18.6, 21.4] | 20.9% [20.0, 21.8] | 20.8% [18.8, 22.8] |
+| A | knn | 50.4% [49.0, 51.8] | 50.6% [49.9, 51.3] | 50.8% [49.2, 52.4] |
+| A | lda | 50.9% [48.5, 53.3] | 51.2% [49.6, 52.7] | 51.1% [49.6, 52.6] |
+| A | zscore | 50.3% [48.8, 51.8] | 50.6% [49.8, 51.3] | 50.8% [49.2, 52.4] |
+| B | knn | 43.5% [41.3, 45.6] | 42.8% [41.9, 43.7] | 42.9% [41.1, 44.8] |
+| B | lda | 38.0% [35.1, 41.0] | 37.5% [36.0, 39.1] | 37.8% [36.7, 39.0] |
+| B | zscore | 43.1% [41.2, 45.0] | 42.6% [41.4, 43.8] | 42.6% [41.1, 44.2] |
+| C | knn | 33.5% [31.6, 35.4] | 31.9% [30.5, 33.3] | 32.5% [30.2, 34.8] |
+| C | lda | 24.1% [21.4, 26.8] | 24.3% [22.7, 26.0] | 24.0% [21.9, 26.2] |
+| C | zscore | 33.2% [31.7, 34.8] | 31.9% [30.6, 33.3] | 32.1% [30.0, 34.1] |
+| D | knn | 22.6% [20.0, 25.2] | 21.1% [19.8, 22.3] | 22.1% [19.9, 24.2] |
+| D | lda | 12.1% [9.9, 14.3] | 13.9% [12.2, 15.7] | 13.5% [11.1, 15.9] |
+| D | zscore | 21.7% [19.7, 23.6] | 20.5% [19.2, 21.8] | 21.4% [19.1, 23.6] |
 
-Selected EEG verifier (dev, scenarios B-D): **lda** ({'lda': 30}).
+Selected EEG verifier (dev, scenarios B-D): **lda** ({'lda': 29, 'zscore': 1}).
 
 ### Feature-group ablation (LDA, one group at a time)
 
 | scenario | group | EER never-enrolled |
 |---|---|---|
-| C | asymmetry | 41.8% [40.0, 43.5] |
-| C | connectivity | 47.3% [46.2, 48.3] |
-| C | hjorth | 32.3% [31.4, 33.3] |
-| C | peaks | 28.3% [26.3, 30.3] |
-| C | spectral | 25.1% [22.0, 28.2] |
-| D | asymmetry | 29.6% [28.4, 30.9] |
-| D | connectivity | 40.6% [39.8, 41.5] |
-| D | hjorth | 17.5% [16.2, 18.7] |
-| D | peaks | 19.4% [16.9, 21.9] |
-| D | spectral | 14.6% [11.9, 17.4] |
+| C | asymmetry | 42.4% [40.2, 44.7] |
+| C | connectivity | 47.5% [46.9, 48.2] |
+| C | hjorth | 32.8% [31.9, 33.8] |
+| C | peaks | 26.8% [25.2, 28.4] |
+| C | spectral | 24.4% [21.9, 27.0] |
+| D | asymmetry | 29.9% [27.8, 32.0] |
+| D | connectivity | 41.0% [39.9, 42.1] |
+| D | hjorth | 18.9% [17.7, 20.0] |
+| D | peaks | 17.5% [15.4, 19.6] |
+| D | spectral | 13.9% [11.3, 16.6] |
 
 ## Track C — real ECG + synthetic EEG, chimeric (E3 = experiments 3 and 8-11)
 
@@ -107,94 +107,290 @@ _Simulated pairing: ECG and EEG were not recorded from the same people. Results 
 | method | EER never-enrolled | EER enrolled | FRR@EER | FAR never-enrolled@EER | FRR@FAR1 | FAR never-enrolled@FAR1 |
 |---|---|---|---|---|---|---|
 | ecg_only | 8.1% [6.2, 10.0] | 7.5% [5.2, 9.7] | 9.3% [4.9, 13.6] | 7.3% [5.0, 9.5] | 28.9% [19.9, 37.9] | 1.4% [0.6, 2.1] |
-| eeg_only | 50.0% [47.5, 52.5] | 49.2% [46.9, 51.5] | 49.1% [43.0, 55.2] | 50.9% [47.3, 54.6] | 98.6% [97.7, 99.5] | 1.0% [0.7, 1.4] |
-| feature_level | 7.4% [5.6, 9.2] | 7.0% [4.8, 9.1] | 8.4% [4.9, 11.9] | 6.7% [4.7, 8.6] | 31.9% [24.0, 39.8] | 1.4% [0.7, 2.0] |
-| feature_level_eeg_permuted | 7.3% [5.6, 9.1] | 7.0% [4.8, 9.2] | 8.3% [4.8, 11.9] | 6.6% [4.8, 8.5] | 32.3% [23.9, 40.6] | 1.4% [0.8, 2.1] |
-| score_sum | 8.0% [6.1, 9.9] | 7.5% [5.3, 9.7] | 9.1% [4.9, 13.3] | 7.3% [5.0, 9.6] | 29.7% [20.0, 39.4] | 1.3% [0.6, 2.1] |
-| score_weighted | 8.0% [6.1, 9.9] | 7.5% [5.2, 9.7] | 9.1% [5.0, 13.3] | 7.3% [5.0, 9.6] | 30.7% [20.7, 40.6] | 1.3% [0.6, 2.0] |
-| score_quality | 8.0% [6.1, 9.9] | 7.5% [5.2, 9.7] | 9.1% [5.0, 13.3] | 7.3% [5.0, 9.6] | 28.5% [20.2, 36.8] | 1.3% [0.6, 2.0] |
-| decision_and | – | – | 23.8% [6.0, 41.6] | 5.9% [3.3, 8.6] | 49.2% [23.2, 75.3] | 0.8% [0.2, 1.4] |
-| decision_or | – | – | 1.5% [0.0, 3.6] | 85.0% [67.7, 100.0] | 9.2% [0.0, 20.0] | 70.8% [37.2, 100.0] |
+| eeg_only | 50.1% [48.4, 51.8] | 49.8% [48.5, 51.1] | 50.4% [46.5, 54.3] | 50.2% [47.9, 52.4] | 98.7% [98.1, 99.3] | 1.0% [0.8, 1.1] |
+| feature_level | 7.4% [5.4, 9.3] | 6.8% [4.6, 9.0] | 7.9% [4.1, 11.7] | 6.7% [4.8, 8.6] | 31.2% [24.0, 38.4] | 1.3% [0.7, 2.0] |
+| feature_level_eeg_permuted | 7.2% [5.3, 9.1] | 6.7% [4.6, 8.9] | 7.8% [4.3, 11.2] | 6.6% [4.9, 8.4] | 31.1% [23.9, 38.2] | 1.3% [0.7, 1.9] |
+| score_sum | 8.1% [6.2, 10.0] | 7.4% [5.2, 9.7] | 9.3% [4.9, 13.6] | 7.3% [5.0, 9.6] | 29.7% [20.4, 39.1] | 1.3% [0.6, 2.0] |
+| score_weighted | 8.0% [6.1, 9.9] | 7.5% [5.2, 9.7] | 9.3% [4.9, 13.7] | 7.2% [4.9, 9.5] | 30.0% [20.4, 39.6] | 1.3% [0.6, 2.0] |
+| score_quality | 8.0% [6.1, 10.0] | 7.5% [5.3, 9.7] | 9.3% [5.0, 13.7] | 7.2% [4.9, 9.5] | 28.2% [20.1, 36.3] | 1.2% [0.6, 1.9] |
+| decision_and | – | – | 32.3% [12.3, 52.2] | 5.6% [2.9, 8.4] | 62.6% [34.0, 91.3] | 0.7% [0.1, 1.3] |
+| decision_or | – | – | 3.6% [0.2, 7.0] | 76.3% [58.4, 94.2] | 15.9% [3.0, 28.8] | 51.1% [14.2, 88.0] |
 
 ### Scenario B
 
 | method | EER never-enrolled | EER enrolled | FRR@EER | FAR never-enrolled@EER | FRR@FAR1 | FAR never-enrolled@FAR1 |
 |---|---|---|---|---|---|---|
 | ecg_only | 8.1% [6.2, 10.0] | 7.5% [5.2, 9.7] | 9.3% [4.9, 13.6] | 7.3% [5.0, 9.5] | 28.9% [19.9, 37.9] | 1.4% [0.6, 2.1] |
-| eeg_only | 37.7% [35.5, 39.8] | 37.2% [35.5, 38.9] | 38.6% [33.8, 43.4] | 37.3% [32.6, 41.9] | 93.8% [91.5, 96.1] | 1.3% [0.8, 1.9] |
-| feature_level | 7.2% [5.3, 9.2] | 6.8% [4.6, 8.9] | 8.0% [4.4, 11.7] | 6.9% [4.9, 8.8] | 34.1% [24.6, 43.6] | 1.5% [0.8, 2.1] |
-| feature_level_eeg_permuted | 8.1% [6.3, 9.8] | 7.5% [5.4, 9.6] | 9.6% [6.1, 13.2] | 6.7% [4.9, 8.4] | 39.7% [28.7, 50.6] | 1.5% [0.8, 2.2] |
-| score_sum | 7.8% [6.0, 9.6] | 7.3% [5.4, 9.1] | 8.5% [5.1, 11.9] | 7.0% [4.7, 9.3] | 26.9% [19.7, 34.0] | 1.4% [0.8, 2.1] |
-| score_weighted | 8.0% [6.3, 9.7] | 7.5% [5.8, 9.3] | 9.1% [5.7, 12.6] | 7.1% [4.8, 9.4] | 28.2% [21.7, 34.7] | 1.5% [0.8, 2.2] |
-| score_quality | 7.9% [6.1, 9.7] | 7.5% [5.6, 9.4] | 9.0% [5.3, 12.7] | 7.1% [4.8, 9.4] | 26.7% [20.8, 32.6] | 1.4% [0.8, 2.0] |
-| decision_and | – | – | 43.9% [39.3, 48.5] | 2.7% [1.5, 3.8] | 95.6% [93.4, 97.8] | 0.0% [0.0, 0.0] |
-| decision_or | – | – | 3.9% [1.9, 5.9] | 41.9% [37.4, 46.3] | 27.1% [18.7, 35.5] | 2.7% [1.9, 3.5] |
+| eeg_only | 38.8% [36.3, 41.2] | 37.9% [35.8, 40.1] | 39.0% [33.7, 44.4] | 38.3% [33.8, 42.8] | 95.3% [92.9, 97.7] | 1.1% [0.6, 1.5] |
+| feature_level | 7.2% [5.2, 9.1] | 6.8% [4.6, 8.9] | 7.5% [3.8, 11.3] | 6.8% [4.8, 8.7] | 32.4% [23.2, 41.5] | 1.4% [0.7, 2.0] |
+| feature_level_eeg_permuted | 7.5% [5.7, 9.3] | 7.0% [4.9, 9.1] | 8.5% [5.0, 12.0] | 6.6% [4.8, 8.4] | 35.9% [26.3, 45.5] | 1.4% [0.8, 2.0] |
+| score_sum | 7.8% [5.9, 9.7] | 7.4% [5.4, 9.5] | 8.8% [4.9, 12.6] | 7.1% [4.8, 9.4] | 28.7% [21.1, 36.3] | 1.3% [0.7, 1.9] |
+| score_weighted | 7.8% [5.9, 9.6] | 7.5% [5.4, 9.6] | 9.1% [4.8, 13.4] | 6.9% [4.6, 9.1] | 30.8% [22.4, 39.1] | 1.2% [0.6, 1.9] |
+| score_quality | 7.8% [5.8, 9.7] | 7.4% [5.3, 9.6] | 9.0% [4.7, 13.3] | 7.0% [4.7, 9.3] | 29.0% [21.0, 37.1] | 1.2% [0.6, 1.9] |
+| decision_and | – | – | 44.2% [39.0, 49.4] | 2.9% [1.7, 4.1] | 96.3% [94.4, 98.3] | 0.0% [0.0, 0.0] |
+| decision_or | – | – | 4.1% [1.2, 7.0] | 42.7% [38.1, 47.3] | 27.9% [19.5, 36.4] | 2.4% [1.8, 3.0] |
 
 ### Scenario C
 
 | method | EER never-enrolled | EER enrolled | FRR@EER | FAR never-enrolled@EER | FRR@FAR1 | FAR never-enrolled@FAR1 |
 |---|---|---|---|---|---|---|
 | ecg_only | 8.1% [6.2, 10.0] | 7.5% [5.2, 9.7] | 9.3% [4.9, 13.6] | 7.3% [5.0, 9.5] | 28.9% [19.9, 37.9] | 1.4% [0.6, 2.1] |
-| eeg_only | 25.3% [22.2, 28.4] | 24.7% [22.6, 26.8] | 25.9% [18.4, 33.4] | 25.7% [20.2, 31.3] | 80.0% [70.9, 89.0] | 2.2% [1.0, 3.4] |
-| feature_level | 6.7% [4.8, 8.7] | 6.4% [4.2, 8.6] | 7.5% [3.5, 11.5] | 6.3% [4.7, 7.9] | 32.9% [23.0, 42.9] | 1.3% [0.9, 1.8] |
-| feature_level_eeg_permuted | 10.3% [8.6, 12.0] | 10.0% [8.6, 11.5] | 17.7% [12.1, 23.2] | 6.1% [4.6, 7.6] | 53.6% [41.3, 65.8] | 1.4% [0.8, 2.0] |
-| score_sum | 6.6% [4.9, 8.4] | 6.4% [4.7, 8.1] | 7.5% [4.4, 10.5] | 5.9% [3.7, 8.0] | 20.9% [15.4, 26.4] | 1.4% [0.9, 1.9] |
-| score_weighted | 6.7% [5.0, 8.3] | 6.6% [4.9, 8.2] | 7.9% [5.0, 10.8] | 6.0% [3.7, 8.4] | 22.3% [16.4, 28.3] | 1.4% [0.9, 1.9] |
-| score_quality | 6.7% [4.9, 8.5] | 6.4% [4.6, 8.1] | 7.5% [4.4, 10.6] | 6.1% [3.7, 8.5] | 20.7% [15.3, 26.1] | 1.3% [0.9, 1.8] |
-| decision_and | – | – | 32.4% [24.9, 40.0] | 1.9% [0.8, 2.9] | 85.8% [78.9, 92.7] | 0.0% [0.0, 0.0] |
-| decision_or | – | – | 2.7% [0.7, 4.7] | 31.1% [25.5, 36.8] | 23.1% [15.7, 30.4] | 3.5% [2.5, 4.6] |
+| eeg_only | 26.1% [21.7, 30.4] | 25.1% [22.2, 28.0] | 25.9% [18.0, 33.7] | 27.5% [21.8, 33.2] | 85.3% [77.3, 93.3] | 1.6% [0.7, 2.5] |
+| feature_level | 6.7% [4.7, 8.8] | 6.4% [4.2, 8.7] | 7.2% [3.0, 11.4] | 6.5% [4.6, 8.4] | 30.7% [20.5, 40.9] | 1.3% [1.0, 1.7] |
+| feature_level_eeg_permuted | 9.4% [7.6, 11.1] | 9.1% [7.5, 10.6] | 14.3% [10.1, 18.6] | 6.4% [4.6, 8.2] | 49.2% [37.4, 61.0] | 1.4% [0.8, 1.9] |
+| score_sum | 6.6% [4.7, 8.4] | 6.3% [4.4, 8.2] | 7.0% [3.5, 10.5] | 6.5% [4.2, 8.9] | 20.8% [16.2, 25.5] | 1.5% [0.9, 2.1] |
+| score_weighted | 6.6% [4.8, 8.5] | 6.5% [4.6, 8.3] | 7.1% [3.4, 10.7] | 6.8% [4.5, 9.1] | 21.7% [17.5, 25.9] | 1.5% [0.8, 2.2] |
+| score_quality | 6.7% [4.8, 8.6] | 6.3% [4.4, 8.3] | 7.1% [3.3, 10.8] | 6.7% [4.4, 9.0] | 20.8% [16.0, 25.5] | 1.5% [0.8, 2.2] |
+| decision_and | – | – | 32.3% [25.0, 39.6] | 2.1% [1.0, 3.1] | 89.6% [83.7, 95.5] | 0.0% [0.0, 0.0] |
+| decision_or | – | – | 2.9% [0.2, 5.5] | 32.7% [26.8, 38.5] | 24.6% [17.3, 31.9] | 3.0% [2.2, 3.7] |
 
 ### Scenario D
 
 | method | EER never-enrolled | EER enrolled | FRR@EER | FAR never-enrolled@EER | FRR@FAR1 | FAR never-enrolled@FAR1 |
 |---|---|---|---|---|---|---|
 | ecg_only | 8.1% [6.2, 10.0] | 7.5% [5.2, 9.7] | 9.3% [4.9, 13.6] | 7.3% [5.0, 9.5] | 28.9% [19.9, 37.9] | 1.4% [0.6, 2.1] |
-| eeg_only | 13.5% [11.4, 15.7] | 12.9% [11.3, 14.5] | 14.7% [7.9, 21.6] | 14.1% [9.5, 18.8] | 60.5% [45.5, 75.5] | 2.1% [0.7, 3.6] |
-| feature_level | 5.6% [4.0, 7.2] | 5.6% [3.7, 7.5] | 6.9% [3.4, 10.4] | 5.2% [3.6, 6.8] | 26.5% [16.7, 36.3] | 1.0% [0.7, 1.3] |
-| feature_level_eeg_permuted | 18.5% [15.1, 21.8] | 18.3% [15.5, 21.2] | 43.1% [32.4, 53.7] | 5.4% [3.9, 6.9] | 72.3% [61.9, 82.8] | 1.2% [0.9, 1.4] |
-| score_sum | 4.6% [3.1, 6.2] | 4.8% [3.2, 6.4] | 6.2% [2.5, 9.8] | 4.1% [2.2, 6.1] | 10.5% [6.4, 14.5] | 1.6% [0.6, 2.7] |
-| score_weighted | 4.6% [3.2, 6.1] | 4.8% [3.3, 6.4] | 6.2% [2.4, 10.1] | 4.2% [2.2, 6.3] | 11.2% [6.9, 15.6] | 1.6% [0.5, 2.7] |
-| score_quality | 4.9% [3.1, 6.6] | 4.9% [3.1, 6.6] | 6.2% [2.3, 10.1] | 4.3% [2.2, 6.4] | 10.2% [6.1, 14.2] | 1.9% [0.8, 3.0] |
-| decision_and | – | – | 22.6% [14.9, 30.2] | 1.0% [0.3, 1.7] | 72.2% [60.5, 83.9] | 0.0% [0.0, 0.0] |
-| decision_or | – | – | 1.4% [0.0, 2.9] | 20.5% [15.0, 25.9] | 17.3% [9.9, 24.6] | 3.5% [2.2, 4.7] |
+| eeg_only | 14.1% [10.3, 17.9] | 13.2% [11.4, 15.1] | 14.3% [6.8, 21.8] | 16.2% [11.5, 21.0] | 61.4% [43.7, 79.1] | 1.7% [0.5, 3.0] |
+| feature_level | 5.6% [4.0, 7.2] | 5.5% [3.4, 7.5] | 6.2% [2.6, 9.8] | 5.5% [3.6, 7.3] | 26.2% [15.8, 36.7] | 1.1% [0.9, 1.3] |
+| feature_level_eeg_permuted | 15.9% [13.7, 18.2] | 16.0% [14.1, 17.8] | 36.5% [27.4, 45.5] | 5.7% [3.8, 7.6] | 69.6% [59.2, 79.9] | 1.2% [0.9, 1.5] |
+| score_sum | 4.5% [3.0, 6.1] | 4.5% [2.8, 6.2] | 4.6% [1.4, 7.8] | 5.3% [3.2, 7.3] | 11.1% [6.7, 15.4] | 1.5% [0.8, 2.3] |
+| score_weighted | 4.4% [2.8, 5.9] | 4.4% [2.7, 6.1] | 4.4% [1.3, 7.5] | 5.4% [3.2, 7.7] | 11.4% [6.8, 16.0] | 1.5% [0.7, 2.2] |
+| score_quality | 4.8% [3.0, 6.5] | 4.5% [2.8, 6.3] | 4.9% [1.7, 8.1] | 5.5% [3.3, 7.7] | 10.6% [6.1, 15.1] | 1.7% [0.9, 2.6] |
+| decision_and | – | – | 22.2% [14.7, 29.7] | 1.2% [0.5, 1.9] | 72.9% [58.9, 86.8] | 0.0% [0.0, 0.0] |
+| decision_or | – | – | 1.4% [0.0, 3.0] | 22.3% [17.0, 27.7] | 17.5% [9.6, 25.3] | 3.1% [2.0, 4.3] |
 
 ### Learned fusion weights
 
 | scenario | ECG weight | EEG weight | EEG judged informative |
 |---|---|---|---|
-| A | 1.64 [1.21, 2.06] | 0.36 [-0.06, 0.79] | 30.0% |
-| B | 0.97 [0.82, 1.11] | 1.03 [0.89, 1.18] | 100.0% |
-| C | 0.96 [0.92, 0.99] | 1.04 [1.01, 1.08] | 100.0% |
-| D | 0.95 [0.91, 0.99] | 1.05 [1.01, 1.09] | 100.0% |
+| A | 1.61 [1.13, 2.09] | 0.39 [-0.09, 0.87] | 50.0% |
+| B | 1.09 [0.83, 1.35] | 0.91 [0.65, 1.17] | 100.0% |
+| C | 0.99 [0.92, 1.06] | 1.01 [0.94, 1.08] | 100.0% |
+| D | 0.95 [0.92, 0.98] | 1.05 [1.02, 1.08] | 100.0% |
 
 ### Paired tests (difference a - b in EER over splits; negative = a better)
 
 | scenario | comparison | metric | mean difference | Wilcoxon p | a better in |
 |---|---|---|---|---|---|
-| A | score_sum_vs_ecg_only | eer_unk | -0.05 pp [-0.12, +0.01] | 0.25 | 3/10 |
-| A | score_sum_vs_eeg_only | eer_unk | -41.96 pp [-45.55, -38.37] | 0.00195 | 10/10 |
-| A | feature_level_vs_eeg_permuted | eer_unk | +0.02 pp [-0.20, +0.24] | 0.77 | 5/10 |
-| A | score_sum_vs_ecg_only | eer_enr | +0.01 pp [-0.12, +0.15] | 0.75 | 1/10 |
-| A | score_sum_vs_eeg_only | eer_enr | -41.75 pp [-45.29, -38.21] | 0.00195 | 10/10 |
-| A | feature_level_vs_eeg_permuted | eer_enr | +0.00 pp [-0.19, +0.19] | 0.961 | 4/10 |
-| B | score_sum_vs_ecg_only | eer_unk | -0.29 pp [-0.74, +0.16] | 0.105 | 7/10 |
-| B | score_sum_vs_eeg_only | eer_unk | -29.91 pp [-32.75, -27.07] | 0.00195 | 10/10 |
-| B | feature_level_vs_eeg_permuted | eer_unk | -0.81 pp [-1.31, -0.32] | 0.00977 | 8/10 |
-| B | score_sum_vs_ecg_only | eer_enr | -0.18 pp [-0.79, +0.42] | 0.322 | 8/10 |
-| B | score_sum_vs_eeg_only | eer_enr | -29.89 pp [-32.21, -27.56] | 0.00195 | 10/10 |
-| B | feature_level_vs_eeg_permuted | eer_enr | -0.77 pp [-1.32, -0.21] | 0.00781 | 8/10 |
-| C | score_sum_vs_ecg_only | eer_unk | -1.42 pp [-2.08, -0.76] | 0.00391 | 9/10 |
-| C | score_sum_vs_eeg_only | eer_unk | -18.66 pp [-21.53, -15.79] | 0.00195 | 10/10 |
-| C | feature_level_vs_eeg_permuted | eer_unk | -3.55 pp [-4.88, -2.23] | 0.00195 | 10/10 |
-| C | score_sum_vs_ecg_only | eer_enr | -1.06 pp [-2.07, -0.05] | 0.0645 | 8/10 |
-| C | score_sum_vs_eeg_only | eer_enr | -18.31 pp [-19.72, -16.89] | 0.00195 | 10/10 |
-| C | feature_level_vs_eeg_permuted | eer_enr | -3.62 pp [-5.02, -2.23] | 0.00195 | 10/10 |
-| D | score_sum_vs_ecg_only | eer_unk | -3.43 pp [-4.20, -2.66] | 0.00195 | 10/10 |
-| D | score_sum_vs_eeg_only | eer_unk | -8.91 pp [-11.13, -6.69] | 0.00195 | 10/10 |
-| D | feature_level_vs_eeg_permuted | eer_unk | -12.85 pp [-16.58, -9.12] | 0.00195 | 10/10 |
-| D | score_sum_vs_ecg_only | eer_enr | -2.68 pp [-3.73, -1.63] | 0.00195 | 10/10 |
-| D | score_sum_vs_eeg_only | eer_enr | -8.12 pp [-9.33, -6.92] | 0.00195 | 10/10 |
-| D | feature_level_vs_eeg_permuted | eer_enr | -12.74 pp [-16.70, -8.77] | 0.00195 | 10/10 |
+| A | score_sum_vs_ecg_only | eer_unk | +0.01 pp [-0.01, +0.03] | 0.5 | 0/10 |
+| A | score_sum_vs_eeg_only | eer_unk | -42.06 pp [-44.76, -39.36] | 0.00195 | 10/10 |
+| A | score_weighted_vs_ecg_only | eer_unk | -0.05 pp [-0.13, +0.03] | 0.5 | 2/10 |
+| A | score_weighted_vs_eeg_only | eer_unk | -42.12 pp [-44.87, -39.38] | 0.00195 | 10/10 |
+| A | score_quality_vs_ecg_only | eer_unk | -0.03 pp [-0.09, +0.03] | 0.312 | 4/10 |
+| A | score_quality_vs_eeg_only | eer_unk | -42.10 pp [-44.83, -39.38] | 0.00195 | 10/10 |
+| A | score_adaptive_vs_ecg_only | eer_unk | +0.22 pp [-0.18, +0.62] | 0.883 | 4/10 |
+| A | score_adaptive_vs_eeg_only | eer_unk | -41.85 pp [-44.43, -39.28] | 0.00195 | 10/10 |
+| A | feature_level_vs_ecg_only | eer_unk | -0.70 pp [-1.48, +0.09] | 0.131 | 7/10 |
+| A | feature_level_vs_eeg_only | eer_unk | -42.77 pp [-45.19, -40.35] | 0.00195 | 10/10 |
+| A | feature_level_vs_eeg_permuted | eer_unk | +0.18 pp [-0.03, +0.38] | 0.0938 | 1/10 |
+| A | score_sum_vs_ecg_only | eer_enr | -0.02 pp [-0.09, +0.04] | 0.75 | 2/10 |
+| A | score_sum_vs_eeg_only | eer_enr | -42.35 pp [-45.15, -39.54] | 0.00195 | 10/10 |
+| A | score_weighted_vs_ecg_only | eer_enr | -0.00 pp [-0.07, +0.07] | 1 | 1/10 |
+| A | score_weighted_vs_eeg_only | eer_enr | -42.33 pp [-45.13, -39.52] | 0.00195 | 10/10 |
+| A | score_quality_vs_ecg_only | eer_enr | +0.03 pp [-0.06, +0.12] | 0.375 | 1/10 |
+| A | score_quality_vs_eeg_only | eer_enr | -42.29 pp [-45.08, -39.51] | 0.00195 | 10/10 |
+| A | score_adaptive_vs_ecg_only | eer_enr | +0.18 pp [-0.11, +0.46] | 0.125 | 1/10 |
+| A | score_adaptive_vs_eeg_only | eer_enr | -42.14 pp [-44.78, -39.51] | 0.00195 | 10/10 |
+| A | feature_level_vs_ecg_only | eer_enr | -0.68 pp [-1.42, +0.05] | 0.0488 | 8/10 |
+| A | feature_level_vs_eeg_only | eer_enr | -43.01 pp [-45.59, -40.42] | 0.00195 | 10/10 |
+| A | feature_level_vs_eeg_permuted | eer_enr | +0.06 pp [-0.17, +0.30] | 0.586 | 3/10 |
+| A | score_sum_vs_ecg_only | eer_unk_bal | +0.00 pp [-0.00, +0.01] | 0.125 | 1/10 |
+| A | score_sum_vs_eeg_only | eer_unk_bal | -43.66 pp [-46.41, -40.91] | 0.00195 | 10/10 |
+| A | score_weighted_vs_ecg_only | eer_unk_bal | -0.00 pp [-0.02, +0.02] | 1 | 1/10 |
+| A | score_weighted_vs_eeg_only | eer_unk_bal | -43.66 pp [-46.42, -40.90] | 0.00195 | 10/10 |
+| A | score_quality_vs_ecg_only | eer_unk_bal | +0.02 pp [-0.08, +0.12] | 1 | 4/10 |
+| A | score_quality_vs_eeg_only | eer_unk_bal | -43.64 pp [-46.35, -40.93] | 0.00195 | 10/10 |
+| A | score_adaptive_vs_ecg_only | eer_unk_bal | +0.41 pp [-0.18, +0.99] | 0.523 | 4/10 |
+| A | score_adaptive_vs_eeg_only | eer_unk_bal | -43.25 pp [-45.75, -40.76] | 0.00195 | 10/10 |
+| A | feature_level_vs_ecg_only | eer_unk_bal | -0.08 pp [-0.77, +0.60] | 0.695 | 6/10 |
+| A | feature_level_vs_eeg_only | eer_unk_bal | -43.75 pp [-46.23, -41.26] | 0.00195 | 10/10 |
+| A | feature_level_vs_eeg_permuted | eer_unk_bal | +0.11 pp [-0.10, +0.32] | 0.322 | 4/10 |
+| A | score_sum_vs_ecg_only | eer_unk_cross_day | +0.06 pp [-0.08, +0.20] | 1 | 0/10 |
+| A | score_sum_vs_eeg_only | eer_unk_cross_day | -40.97 pp [-44.40, -37.53] | 0.00195 | 10/10 |
+| A | score_weighted_vs_ecg_only | eer_unk_cross_day | +0.06 pp [-0.08, +0.20] | 1 | 1/10 |
+| A | score_weighted_vs_eeg_only | eer_unk_cross_day | -40.97 pp [-44.40, -37.53] | 0.00195 | 10/10 |
+| A | score_quality_vs_ecg_only | eer_unk_cross_day | +0.04 pp [-0.11, +0.20] | 0.938 | 3/10 |
+| A | score_quality_vs_eeg_only | eer_unk_cross_day | -40.98 pp [-44.43, -37.54] | 0.00195 | 10/10 |
+| A | score_adaptive_vs_ecg_only | eer_unk_cross_day | +0.28 pp [-0.06, +0.62] | 0.0938 | 2/10 |
+| A | score_adaptive_vs_eeg_only | eer_unk_cross_day | -40.75 pp [-44.19, -37.30] | 0.00195 | 10/10 |
+| A | feature_level_vs_ecg_only | eer_unk_cross_day | -0.99 pp [-2.12, +0.14] | 0.105 | 8/10 |
+| A | feature_level_vs_eeg_only | eer_unk_cross_day | -42.02 pp [-44.99, -39.04] | 0.00195 | 10/10 |
+| A | feature_level_vs_eeg_permuted | eer_unk_cross_day | +0.20 pp [-0.05, +0.45] | 0.156 | 2/10 |
+| A | score_sum_vs_ecg_only | eer_unk_same_day | +0.01 pp [-0.01, +0.03] | 0.5 | 0/10 |
+| A | score_sum_vs_eeg_only | eer_unk_same_day | -42.94 pp [-45.27, -40.61] | 0.00195 | 10/10 |
+| A | score_weighted_vs_ecg_only | eer_unk_same_day | -0.06 pp [-0.17, +0.05] | 0.5 | 2/10 |
+| A | score_weighted_vs_eeg_only | eer_unk_same_day | -43.01 pp [-45.42, -40.61] | 0.00195 | 10/10 |
+| A | score_quality_vs_ecg_only | eer_unk_same_day | -0.05 pp [-0.12, +0.03] | 0.219 | 5/10 |
+| A | score_quality_vs_eeg_only | eer_unk_same_day | -43.00 pp [-45.33, -40.67] | 0.00195 | 10/10 |
+| A | score_adaptive_vs_ecg_only | eer_unk_same_day | +0.24 pp [-0.40, +0.88] | 0.906 | 3/10 |
+| A | score_adaptive_vs_eeg_only | eer_unk_same_day | -42.71 pp [-44.79, -40.64] | 0.00195 | 10/10 |
+| A | feature_level_vs_ecg_only | eer_unk_same_day | -0.76 pp [-1.62, +0.10] | 0.084 | 7/10 |
+| A | feature_level_vs_eeg_only | eer_unk_same_day | -43.71 pp [-45.63, -41.79] | 0.00195 | 10/10 |
+| A | feature_level_vs_eeg_permuted | eer_unk_same_day | +0.15 pp [-0.05, +0.36] | 0.0742 | 2/10 |
+| B | score_sum_vs_ecg_only | eer_unk | -0.25 pp [-0.47, -0.04] | 0.0234 | 7/10 |
+| B | score_sum_vs_eeg_only | eer_unk | -30.97 pp [-33.68, -28.26] | 0.00195 | 10/10 |
+| B | score_weighted_vs_ecg_only | eer_unk | -0.29 pp [-0.54, -0.03] | 0.0391 | 7/10 |
+| B | score_weighted_vs_eeg_only | eer_unk | -31.00 pp [-33.77, -28.23] | 0.00195 | 10/10 |
+| B | score_quality_vs_ecg_only | eer_unk | -0.30 pp [-0.51, -0.09] | 0.00391 | 9/10 |
+| B | score_quality_vs_eeg_only | eer_unk | -31.01 pp [-33.74, -28.28] | 0.00195 | 10/10 |
+| B | score_adaptive_vs_ecg_only | eer_unk | -0.01 pp [-0.58, +0.57] | 0.695 | 6/10 |
+| B | score_adaptive_vs_eeg_only | eer_unk | -30.72 pp [-33.48, -27.96] | 0.00195 | 10/10 |
+| B | feature_level_vs_ecg_only | eer_unk | -0.90 pp [-1.62, -0.19] | 0.0137 | 9/10 |
+| B | feature_level_vs_eeg_only | eer_unk | -31.62 pp [-34.16, -29.07] | 0.00195 | 10/10 |
+| B | feature_level_vs_eeg_permuted | eer_unk | -0.35 pp [-0.69, -0.02] | 0.0234 | 7/10 |
+| B | score_sum_vs_ecg_only | eer_enr | -0.03 pp [-0.45, +0.39] | 0.77 | 6/10 |
+| B | score_sum_vs_eeg_only | eer_enr | -30.51 pp [-32.74, -28.27] | 0.00195 | 10/10 |
+| B | score_weighted_vs_ecg_only | eer_enr | +0.02 pp [-0.31, +0.36] | 0.809 | 5/10 |
+| B | score_weighted_vs_eeg_only | eer_enr | -30.45 pp [-32.84, -28.07] | 0.00195 | 10/10 |
+| B | score_quality_vs_ecg_only | eer_enr | -0.05 pp [-0.35, +0.26] | 0.809 | 5/10 |
+| B | score_quality_vs_eeg_only | eer_enr | -30.52 pp [-32.92, -28.12] | 0.00195 | 10/10 |
+| B | score_adaptive_vs_ecg_only | eer_enr | +0.00 pp [-0.40, +0.41] | 0.922 | 6/10 |
+| B | score_adaptive_vs_eeg_only | eer_enr | -30.47 pp [-32.76, -28.18] | 0.00195 | 10/10 |
+| B | feature_level_vs_ecg_only | eer_enr | -0.69 pp [-1.49, +0.10] | 0.0371 | 9/10 |
+| B | feature_level_vs_eeg_only | eer_enr | -31.17 pp [-33.15, -29.19] | 0.00195 | 10/10 |
+| B | feature_level_vs_eeg_permuted | eer_enr | -0.27 pp [-0.57, +0.04] | 0.0742 | 7/10 |
+| B | score_sum_vs_ecg_only | eer_unk_bal | -0.19 pp [-0.41, +0.03] | 0.0645 | 8/10 |
+| B | score_sum_vs_eeg_only | eer_unk_bal | -31.11 pp [-33.07, -29.15] | 0.00195 | 10/10 |
+| B | score_weighted_vs_ecg_only | eer_unk_bal | -0.11 pp [-0.27, +0.05] | 0.193 | 7/10 |
+| B | score_weighted_vs_eeg_only | eer_unk_bal | -31.04 pp [-33.05, -29.02] | 0.00195 | 10/10 |
+| B | score_quality_vs_ecg_only | eer_unk_bal | -0.18 pp [-0.34, -0.02] | 0.0156 | 8/10 |
+| B | score_quality_vs_eeg_only | eer_unk_bal | -31.10 pp [-33.07, -29.14] | 0.00195 | 10/10 |
+| B | score_adaptive_vs_ecg_only | eer_unk_bal | +0.37 pp [-0.26, +1.00] | 0.846 | 5/10 |
+| B | score_adaptive_vs_eeg_only | eer_unk_bal | -30.55 pp [-32.72, -28.39] | 0.00195 | 10/10 |
+| B | feature_level_vs_ecg_only | eer_unk_bal | -0.17 pp [-0.94, +0.59] | 0.625 | 6/10 |
+| B | feature_level_vs_eeg_only | eer_unk_bal | -31.10 pp [-32.93, -29.27] | 0.00195 | 10/10 |
+| B | feature_level_vs_eeg_permuted | eer_unk_bal | -0.31 pp [-0.65, +0.02] | 0.084 | 8/10 |
+| B | score_sum_vs_ecg_only | eer_unk_cross_day | -0.27 pp [-0.80, +0.27] | 0.398 | 5/10 |
+| B | score_sum_vs_eeg_only | eer_unk_cross_day | -29.42 pp [-34.08, -24.75] | 0.00195 | 10/10 |
+| B | score_weighted_vs_ecg_only | eer_unk_cross_day | -0.26 pp [-0.86, +0.33] | 0.625 | 4/10 |
+| B | score_weighted_vs_eeg_only | eer_unk_cross_day | -29.41 pp [-34.17, -24.65] | 0.00195 | 10/10 |
+| B | score_quality_vs_ecg_only | eer_unk_cross_day | -0.29 pp [-0.91, +0.33] | 0.375 | 5/10 |
+| B | score_quality_vs_eeg_only | eer_unk_cross_day | -29.44 pp [-34.18, -24.70] | 0.00195 | 10/10 |
+| B | score_adaptive_vs_ecg_only | eer_unk_cross_day | -0.15 pp [-0.82, +0.52] | 0.734 | 5/10 |
+| B | score_adaptive_vs_eeg_only | eer_unk_cross_day | -29.30 pp [-34.05, -24.54] | 0.00195 | 10/10 |
+| B | feature_level_vs_ecg_only | eer_unk_cross_day | -1.06 pp [-2.26, +0.13] | 0.084 | 8/10 |
+| B | feature_level_vs_eeg_only | eer_unk_cross_day | -30.21 pp [-35.17, -25.26] | 0.00195 | 10/10 |
+| B | feature_level_vs_eeg_permuted | eer_unk_cross_day | -0.61 pp [-1.20, -0.01] | 0.043 | 7/10 |
+| B | score_sum_vs_ecg_only | eer_unk_same_day | -0.26 pp [-0.64, +0.11] | 0.348 | 5/10 |
+| B | score_sum_vs_eeg_only | eer_unk_same_day | -31.63 pp [-33.98, -29.28] | 0.00195 | 10/10 |
+| B | score_weighted_vs_ecg_only | eer_unk_same_day | +0.04 pp [-0.24, +0.31] | 0.422 | 2/10 |
+| B | score_weighted_vs_eeg_only | eer_unk_same_day | -31.33 pp [-33.74, -28.93] | 0.00195 | 10/10 |
+| B | score_quality_vs_ecg_only | eer_unk_same_day | -0.09 pp [-0.27, +0.09] | 0.461 | 5/10 |
+| B | score_quality_vs_eeg_only | eer_unk_same_day | -31.46 pp [-33.90, -29.01] | 0.00195 | 10/10 |
+| B | score_adaptive_vs_ecg_only | eer_unk_same_day | +0.16 pp [-0.48, +0.81] | 0.809 | 5/10 |
+| B | score_adaptive_vs_eeg_only | eer_unk_same_day | -31.21 pp [-33.59, -28.82] | 0.00195 | 10/10 |
+| B | feature_level_vs_ecg_only | eer_unk_same_day | -0.96 pp [-1.64, -0.28] | 0.00977 | 9/10 |
+| B | feature_level_vs_eeg_only | eer_unk_same_day | -32.33 pp [-34.54, -30.11] | 0.00195 | 10/10 |
+| B | feature_level_vs_eeg_permuted | eer_unk_same_day | -0.29 pp [-0.75, +0.16] | 0.297 | 5/10 |
+| C | score_sum_vs_ecg_only | eer_unk | -1.49 pp [-2.17, -0.82] | 0.00391 | 9/10 |
+| C | score_sum_vs_eeg_only | eer_unk | -19.50 pp [-23.78, -15.21] | 0.00195 | 10/10 |
+| C | score_weighted_vs_ecg_only | eer_unk | -1.45 pp [-2.12, -0.78] | 0.00391 | 9/10 |
+| C | score_weighted_vs_eeg_only | eer_unk | -19.45 pp [-23.73, -15.18] | 0.00195 | 10/10 |
+| C | score_quality_vs_ecg_only | eer_unk | -1.35 pp [-1.95, -0.74] | 0.00391 | 9/10 |
+| C | score_quality_vs_eeg_only | eer_unk | -19.35 pp [-23.63, -15.08] | 0.00195 | 10/10 |
+| C | score_adaptive_vs_ecg_only | eer_unk | -1.05 pp [-2.05, -0.05] | 0.0645 | 8/10 |
+| C | score_adaptive_vs_eeg_only | eer_unk | -19.06 pp [-23.32, -14.79] | 0.00195 | 10/10 |
+| C | feature_level_vs_ecg_only | eer_unk | -1.34 pp [-2.14, -0.54] | 0.00586 | 9/10 |
+| C | feature_level_vs_eeg_only | eer_unk | -19.34 pp [-23.84, -14.84] | 0.00195 | 10/10 |
+| C | feature_level_vs_eeg_permuted | eer_unk | -2.64 pp [-3.65, -1.63] | 0.00195 | 10/10 |
+| C | score_sum_vs_ecg_only | eer_enr | -1.18 pp [-2.07, -0.30] | 0.0195 | 8/10 |
+| C | score_sum_vs_eeg_only | eer_enr | -18.82 pp [-21.20, -16.44] | 0.00195 | 10/10 |
+| C | score_weighted_vs_ecg_only | eer_enr | -1.01 pp [-1.89, -0.12] | 0.0371 | 8/10 |
+| C | score_weighted_vs_eeg_only | eer_enr | -18.64 pp [-21.07, -16.21] | 0.00195 | 10/10 |
+| C | score_quality_vs_ecg_only | eer_enr | -1.13 pp [-1.94, -0.32] | 0.00977 | 9/10 |
+| C | score_quality_vs_eeg_only | eer_enr | -18.76 pp [-21.19, -16.34] | 0.00195 | 10/10 |
+| C | score_adaptive_vs_ecg_only | eer_enr | -0.95 pp [-1.83, -0.08] | 0.0371 | 8/10 |
+| C | score_adaptive_vs_eeg_only | eer_enr | -18.59 pp [-21.03, -16.15] | 0.00195 | 10/10 |
+| C | feature_level_vs_ecg_only | eer_enr | -1.03 pp [-2.06, -0.01] | 0.0371 | 9/10 |
+| C | feature_level_vs_eeg_only | eer_enr | -18.67 pp [-21.11, -16.23] | 0.00195 | 10/10 |
+| C | feature_level_vs_eeg_permuted | eer_enr | -2.63 pp [-3.71, -1.55] | 0.00195 | 10/10 |
+| C | score_sum_vs_ecg_only | eer_unk_bal | -0.78 pp [-1.49, -0.07] | 0.0273 | 8/10 |
+| C | score_sum_vs_eeg_only | eer_unk_bal | -19.79 pp [-23.16, -16.41] | 0.00195 | 10/10 |
+| C | score_weighted_vs_ecg_only | eer_unk_bal | -0.61 pp [-1.21, -0.01] | 0.0488 | 8/10 |
+| C | score_weighted_vs_eeg_only | eer_unk_bal | -19.62 pp [-23.05, -16.19] | 0.00195 | 10/10 |
+| C | score_quality_vs_ecg_only | eer_unk_bal | -0.73 pp [-1.40, -0.06] | 0.0371 | 8/10 |
+| C | score_quality_vs_eeg_only | eer_unk_bal | -19.73 pp [-23.15, -16.31] | 0.00195 | 10/10 |
+| C | score_adaptive_vs_ecg_only | eer_unk_bal | -0.03 pp [-0.90, +0.85] | 0.695 | 6/10 |
+| C | score_adaptive_vs_eeg_only | eer_unk_bal | -19.03 pp [-22.47, -15.60] | 0.00195 | 10/10 |
+| C | feature_level_vs_ecg_only | eer_unk_bal | -0.54 pp [-1.40, +0.31] | 0.0645 | 9/10 |
+| C | feature_level_vs_eeg_only | eer_unk_bal | -19.55 pp [-22.92, -16.18] | 0.00195 | 10/10 |
+| C | feature_level_vs_eeg_permuted | eer_unk_bal | -2.54 pp [-3.49, -1.60] | 0.00195 | 10/10 |
+| C | score_sum_vs_ecg_only | eer_unk_cross_day | -2.17 pp [-3.05, -1.28] | 0.00195 | 10/10 |
+| C | score_sum_vs_eeg_only | eer_unk_cross_day | -17.27 pp [-22.98, -11.56] | 0.00195 | 10/10 |
+| C | score_weighted_vs_ecg_only | eer_unk_cross_day | -2.17 pp [-3.22, -1.13] | 0.00195 | 10/10 |
+| C | score_weighted_vs_eeg_only | eer_unk_cross_day | -17.27 pp [-22.95, -11.60] | 0.00195 | 10/10 |
+| C | score_quality_vs_ecg_only | eer_unk_cross_day | -2.23 pp [-3.24, -1.23] | 0.00195 | 10/10 |
+| C | score_quality_vs_eeg_only | eer_unk_cross_day | -17.33 pp [-23.00, -11.66] | 0.00195 | 10/10 |
+| C | score_adaptive_vs_ecg_only | eer_unk_cross_day | -2.14 pp [-3.34, -0.95] | 0.00391 | 9/10 |
+| C | score_adaptive_vs_eeg_only | eer_unk_cross_day | -17.24 pp [-22.78, -11.70] | 0.00195 | 10/10 |
+| C | feature_level_vs_ecg_only | eer_unk_cross_day | -1.60 pp [-2.74, -0.46] | 0.0195 | 8/10 |
+| C | feature_level_vs_eeg_only | eer_unk_cross_day | -16.70 pp [-22.71, -10.69] | 0.00195 | 10/10 |
+| C | feature_level_vs_eeg_permuted | eer_unk_cross_day | -3.20 pp [-5.30, -1.10] | 0.00391 | 9/10 |
+| C | score_sum_vs_ecg_only | eer_unk_same_day | -1.02 pp [-1.80, -0.24] | 0.00586 | 9/10 |
+| C | score_sum_vs_eeg_only | eer_unk_same_day | -20.27 pp [-23.97, -16.56] | 0.00195 | 10/10 |
+| C | score_weighted_vs_ecg_only | eer_unk_same_day | -0.82 pp [-1.55, -0.08] | 0.0273 | 9/10 |
+| C | score_weighted_vs_eeg_only | eer_unk_same_day | -20.07 pp [-23.80, -16.33] | 0.00195 | 10/10 |
+| C | score_quality_vs_ecg_only | eer_unk_same_day | -0.93 pp [-1.62, -0.24] | 0.0137 | 9/10 |
+| C | score_quality_vs_eeg_only | eer_unk_same_day | -20.18 pp [-23.92, -16.44] | 0.00195 | 10/10 |
+| C | score_adaptive_vs_ecg_only | eer_unk_same_day | -0.55 pp [-1.48, +0.38] | 0.211 | 7/10 |
+| C | score_adaptive_vs_eeg_only | eer_unk_same_day | -19.80 pp [-23.51, -16.09] | 0.00195 | 10/10 |
+| C | feature_level_vs_ecg_only | eer_unk_same_day | -1.40 pp [-2.18, -0.63] | 0.00391 | 9/10 |
+| C | feature_level_vs_eeg_only | eer_unk_same_day | -20.65 pp [-24.48, -16.83] | 0.00195 | 10/10 |
+| C | feature_level_vs_eeg_permuted | eer_unk_same_day | -2.44 pp [-3.30, -1.57] | 0.00195 | 10/10 |
+| D | score_sum_vs_ecg_only | eer_unk | -3.52 pp [-4.41, -2.63] | 0.00195 | 10/10 |
+| D | score_sum_vs_eeg_only | eer_unk | -9.57 pp [-13.46, -5.67] | 0.00195 | 10/10 |
+| D | score_weighted_vs_ecg_only | eer_unk | -3.69 pp [-4.57, -2.80] | 0.00195 | 10/10 |
+| D | score_weighted_vs_eeg_only | eer_unk | -9.73 pp [-13.60, -5.86] | 0.00195 | 10/10 |
+| D | score_quality_vs_ecg_only | eer_unk | -3.29 pp [-4.12, -2.47] | 0.00195 | 10/10 |
+| D | score_quality_vs_eeg_only | eer_unk | -9.34 pp [-13.21, -5.46] | 0.00195 | 10/10 |
+| D | score_adaptive_vs_ecg_only | eer_unk | -3.17 pp [-4.14, -2.20] | 0.00195 | 10/10 |
+| D | score_adaptive_vs_eeg_only | eer_unk | -9.21 pp [-12.98, -5.45] | 0.00195 | 10/10 |
+| D | feature_level_vs_ecg_only | eer_unk | -2.49 pp [-3.49, -1.48] | 0.00195 | 10/10 |
+| D | feature_level_vs_eeg_only | eer_unk | -8.53 pp [-12.52, -4.54] | 0.00195 | 10/10 |
+| D | feature_level_vs_eeg_permuted | eer_unk | -10.35 pp [-12.70, -7.99] | 0.00195 | 10/10 |
+| D | score_sum_vs_ecg_only | eer_enr | -3.00 pp [-4.21, -1.80] | 0.00195 | 10/10 |
+| D | score_sum_vs_eeg_only | eer_enr | -8.78 pp [-10.64, -6.93] | 0.00195 | 10/10 |
+| D | score_weighted_vs_ecg_only | eer_enr | -3.05 pp [-4.20, -1.89] | 0.00195 | 10/10 |
+| D | score_weighted_vs_eeg_only | eer_enr | -8.83 pp [-10.68, -6.98] | 0.00195 | 10/10 |
+| D | score_quality_vs_ecg_only | eer_enr | -2.94 pp [-4.05, -1.82] | 0.00195 | 10/10 |
+| D | score_quality_vs_eeg_only | eer_enr | -8.72 pp [-10.54, -6.89] | 0.00195 | 10/10 |
+| D | score_adaptive_vs_ecg_only | eer_enr | -2.77 pp [-3.94, -1.59] | 0.00195 | 10/10 |
+| D | score_adaptive_vs_eeg_only | eer_enr | -8.55 pp [-10.30, -6.79] | 0.00195 | 10/10 |
+| D | feature_level_vs_ecg_only | eer_enr | -2.02 pp [-3.24, -0.79] | 0.00391 | 9/10 |
+| D | feature_level_vs_eeg_only | eer_enr | -7.80 pp [-9.87, -5.72] | 0.00195 | 10/10 |
+| D | feature_level_vs_eeg_permuted | eer_enr | -10.50 pp [-13.44, -7.57] | 0.00195 | 10/10 |
+| D | score_sum_vs_ecg_only | eer_unk_bal | -1.88 pp [-2.70, -1.07] | 0.00391 | 9/10 |
+| D | score_sum_vs_eeg_only | eer_unk_bal | -10.05 pp [-13.07, -7.04] | 0.00195 | 10/10 |
+| D | score_weighted_vs_ecg_only | eer_unk_bal | -1.98 pp [-2.80, -1.16] | 0.00391 | 9/10 |
+| D | score_weighted_vs_eeg_only | eer_unk_bal | -10.15 pp [-13.11, -7.19] | 0.00195 | 10/10 |
+| D | score_quality_vs_ecg_only | eer_unk_bal | -2.02 pp [-2.89, -1.14] | 0.00391 | 9/10 |
+| D | score_quality_vs_eeg_only | eer_unk_bal | -10.19 pp [-13.24, -7.14] | 0.00195 | 10/10 |
+| D | score_adaptive_vs_ecg_only | eer_unk_bal | -1.41 pp [-2.34, -0.47] | 0.0137 | 9/10 |
+| D | score_adaptive_vs_eeg_only | eer_unk_bal | -9.58 pp [-12.28, -6.88] | 0.00195 | 10/10 |
+| D | feature_level_vs_ecg_only | eer_unk_bal | -1.17 pp [-2.02, -0.32] | 0.0273 | 9/10 |
+| D | feature_level_vs_eeg_only | eer_unk_bal | -9.34 pp [-12.41, -6.28] | 0.00195 | 10/10 |
+| D | feature_level_vs_eeg_permuted | eer_unk_bal | -10.31 pp [-12.46, -8.16] | 0.00195 | 10/10 |
+| D | score_sum_vs_ecg_only | eer_unk_cross_day | -4.79 pp [-6.43, -3.16] | 0.00195 | 10/10 |
+| D | score_sum_vs_eeg_only | eer_unk_cross_day | -8.53 pp [-12.90, -4.16] | 0.00195 | 10/10 |
+| D | score_weighted_vs_ecg_only | eer_unk_cross_day | -4.76 pp [-6.51, -3.02] | 0.00195 | 10/10 |
+| D | score_weighted_vs_eeg_only | eer_unk_cross_day | -8.50 pp [-12.74, -4.26] | 0.00195 | 10/10 |
+| D | score_quality_vs_ecg_only | eer_unk_cross_day | -4.34 pp [-5.86, -2.82] | 0.00195 | 10/10 |
+| D | score_quality_vs_eeg_only | eer_unk_cross_day | -8.08 pp [-12.47, -3.69] | 0.00195 | 10/10 |
+| D | score_adaptive_vs_ecg_only | eer_unk_cross_day | -4.42 pp [-6.13, -2.71] | 0.00195 | 10/10 |
+| D | score_adaptive_vs_eeg_only | eer_unk_cross_day | -8.15 pp [-12.35, -3.96] | 0.00195 | 10/10 |
+| D | feature_level_vs_ecg_only | eer_unk_cross_day | -3.14 pp [-4.32, -1.97] | 0.00391 | 9/10 |
+| D | feature_level_vs_eeg_only | eer_unk_cross_day | -6.88 pp [-11.66, -2.10] | 0.00195 | 10/10 |
+| D | feature_level_vs_eeg_permuted | eer_unk_cross_day | -11.29 pp [-15.64, -6.93] | 0.00195 | 10/10 |
+| D | score_sum_vs_ecg_only | eer_unk_same_day | -2.59 pp [-3.45, -1.74] | 0.00195 | 10/10 |
+| D | score_sum_vs_eeg_only | eer_unk_same_day | -10.03 pp [-13.65, -6.41] | 0.00195 | 10/10 |
+| D | score_weighted_vs_ecg_only | eer_unk_same_day | -2.68 pp [-3.62, -1.75] | 0.00195 | 10/10 |
+| D | score_weighted_vs_eeg_only | eer_unk_same_day | -10.12 pp [-13.61, -6.62] | 0.00195 | 10/10 |
+| D | score_quality_vs_ecg_only | eer_unk_same_day | -2.51 pp [-3.39, -1.63] | 0.00195 | 10/10 |
+| D | score_quality_vs_eeg_only | eer_unk_same_day | -9.94 pp [-13.52, -6.37] | 0.00195 | 10/10 |
+| D | score_adaptive_vs_ecg_only | eer_unk_same_day | -2.30 pp [-3.29, -1.31] | 0.00195 | 10/10 |
+| D | score_adaptive_vs_eeg_only | eer_unk_same_day | -9.73 pp [-13.06, -6.41] | 0.00195 | 10/10 |
+| D | feature_level_vs_ecg_only | eer_unk_same_day | -2.32 pp [-3.15, -1.49] | 0.00195 | 10/10 |
+| D | feature_level_vs_eeg_only | eer_unk_same_day | -9.76 pp [-13.44, -6.07] | 0.00195 | 10/10 |
+| D | feature_level_vs_eeg_permuted | eer_unk_same_day | -10.39 pp [-12.46, -8.32] | 0.00195 | 10/10 |
 
 ## Robustness
 
@@ -216,50 +412,58 @@ _Simulated pairing: ECG and EEG were not recorded from the same people. Results 
 
 | knob | factor | EER never-enrolled | FRR@EER | FAR never-enrolled@EER |
 |---|---|---|---|---|
-| noise_scale | 1 | 24.4% [21.6, 27.2] | 24.0% [19.2, 28.8] | 24.8% [21.6, 27.9] |
-| noise_scale | 2 | 24.5% [21.6, 27.4] | 25.3% [20.4, 30.3] | 24.1% [20.7, 27.4] |
-| noise_scale | 4 | 27.4% [24.8, 30.0] | 36.2% [31.5, 40.9] | 21.7% [17.1, 26.4] |
-| noise_scale | 8 | 41.7% [40.7, 42.7] | 60.6% [53.8, 67.4] | 23.6% [15.8, 31.5] |
-| artefact_scale | 1 | 24.4% [21.6, 27.2] | 24.0% [19.2, 28.8] | 24.8% [21.6, 27.9] |
-| artefact_scale | 3 | 24.5% [21.7, 27.3] | 25.1% [20.2, 30.0] | 24.1% [20.9, 27.4] |
-| artefact_scale | 6 | 25.0% [22.2, 27.8] | 27.4% [22.5, 32.3] | 23.2% [19.8, 26.7] |
+| noise_scale | 1 | 24.0% [21.9, 26.2] | 23.0% [17.8, 28.2] | 25.6% [22.0, 29.2] |
+| noise_scale | 2 | 24.3% [22.3, 26.3] | 23.6% [18.3, 28.9] | 25.1% [21.5, 28.7] |
+| noise_scale | 4 | 27.3% [25.1, 29.6] | 33.1% [26.5, 39.6] | 22.8% [18.3, 27.4] |
+| noise_scale | 8 | 40.4% [38.2, 42.5] | 59.3% [51.6, 67.0] | 23.2% [16.6, 29.7] |
+| artefact_scale | 1 | 24.0% [21.9, 26.2] | 23.0% [17.8, 28.2] | 25.6% [22.0, 29.2] |
+| artefact_scale | 3 | 24.2% [22.3, 26.2] | 24.0% [18.8, 29.3] | 24.9% [21.3, 28.5] |
+| artefact_scale | 6 | 24.8% [22.8, 26.9] | 26.6% [21.1, 32.0] | 23.7% [20.1, 27.3] |
 
 ### Fusion with degraded or missing modalities (E6, scenario C)
 
 | condition | method | EER never-enrolled | FRR@EER | FAR never-enrolled@EER |
 |---|---|---|---|---|
 | clean | ecg_only | 8.1% [6.2, 10.0] | 9.3% [4.9, 13.6] | 7.3% [5.0, 9.5] |
-| clean | eeg_only | 25.3% [22.2, 28.4] | 25.9% [18.4, 33.4] | 25.7% [20.2, 31.3] |
-| clean | score_sum | 6.6% [4.9, 8.4] | 7.5% [4.4, 10.5] | 5.9% [3.7, 8.0] |
-| clean | score_weighted | 6.7% [5.0, 8.3] | 7.9% [5.0, 10.8] | 6.0% [3.7, 8.4] |
-| clean | score_quality | 6.7% [4.9, 8.5] | 7.5% [4.4, 10.6] | 6.1% [3.7, 8.5] |
-| clean | decision_and | – | 32.4% [24.9, 40.0] | 1.9% [0.8, 2.9] |
-| clean | decision_or | – | 2.7% [0.7, 4.7] | 31.1% [25.5, 36.8] |
+| clean | eeg_only | 26.1% [21.7, 30.4] | 25.9% [18.0, 33.7] | 27.5% [21.8, 33.2] |
+| clean | score_sum | 6.6% [4.7, 8.4] | 7.0% [3.5, 10.5] | 6.5% [4.2, 8.9] |
+| clean | score_weighted | 6.6% [4.8, 8.5] | 7.1% [3.4, 10.7] | 6.8% [4.5, 9.1] |
+| clean | score_quality | 6.7% [4.8, 8.6] | 7.1% [3.3, 10.8] | 6.7% [4.4, 9.0] |
+| clean | score_adaptive | 7.0% [5.3, 8.7] | 7.4% [3.6, 11.2] | 7.1% [4.6, 9.5] |
+| clean | decision_and | – | 32.3% [25.0, 39.6] | 2.1% [1.0, 3.1] |
+| clean | decision_or | – | 2.9% [0.2, 5.5] | 32.7% [26.8, 38.5] |
+| clean | decision_sum_floor | – | 16.3% [9.7, 23.0] | 3.9% [1.9, 6.0] |
 | eeg_missing | fallback_eer | – | 9.3% [4.9, 13.6] | 7.3% [5.0, 9.5] |
 | eeg_missing | fallback_far1 | – | – | – |
-| ecg_missing | fallback_eer | – | 25.9% [18.4, 33.4] | 25.7% [20.2, 31.3] |
+| ecg_missing | fallback_eer | – | 25.9% [18.0, 33.7] | 27.5% [21.8, 33.2] |
 | ecg_missing | fallback_far1 | – | – | – |
 | ecg_noisy | ecg_only | 7.7% [5.9, 9.4] | 10.4% [5.8, 15.0] | 6.6% [4.4, 8.8] |
-| ecg_noisy | eeg_only | 25.4% [22.2, 28.6] | 25.9% [18.2, 33.7] | 25.9% [20.2, 31.5] |
-| ecg_noisy | score_sum | 6.3% [4.6, 7.9] | 7.7% [4.7, 10.8] | 5.5% [3.3, 7.6] |
-| ecg_noisy | score_weighted | 6.4% [4.7, 8.0] | 8.3% [5.1, 11.4] | 5.6% [3.3, 7.9] |
-| ecg_noisy | score_quality | 6.3% [4.6, 8.0] | 7.9% [4.8, 10.9] | 5.7% [3.3, 8.0] |
-| ecg_noisy | decision_and | – | 33.5% [25.1, 41.9] | 1.7% [0.7, 2.7] |
-| ecg_noisy | decision_or | – | 2.8% [0.7, 5.0] | 30.7% [25.0, 36.5] |
+| ecg_noisy | eeg_only | 26.3% [21.7, 30.8] | 25.9% [17.8, 34.0] | 27.7% [21.9, 33.4] |
+| ecg_noisy | score_sum | 6.3% [4.6, 8.0] | 7.2% [3.6, 10.7] | 6.1% [3.9, 8.3] |
+| ecg_noisy | score_weighted | 6.4% [4.7, 8.1] | 7.1% [3.4, 10.8] | 6.3% [4.1, 8.5] |
+| ecg_noisy | score_quality | 6.4% [4.6, 8.1] | 7.2% [3.3, 11.0] | 6.2% [4.0, 8.4] |
+| ecg_noisy | score_adaptive | 8.4% [5.7, 11.0] | 8.9% [4.6, 13.2] | 9.0% [5.0, 13.0] |
+| ecg_noisy | decision_and | – | 33.5% [25.5, 41.4] | 1.9% [0.9, 2.9] |
+| ecg_noisy | decision_or | – | 2.9% [0.0, 5.7] | 32.3% [26.4, 38.3] |
+| ecg_noisy | decision_sum_floor | – | 18.0% [10.0, 26.0] | 3.6% [1.6, 5.6] |
 | eeg_noisy | ecg_only | 8.1% [6.2, 10.0] | 9.3% [4.9, 13.6] | 7.3% [5.0, 9.5] |
-| eeg_noisy | eeg_only | 39.2% [36.1, 42.3] | 58.8% [53.3, 64.4] | 19.8% [14.9, 24.7] |
-| eeg_noisy | score_sum | 8.9% [7.3, 10.5] | 19.1% [11.2, 26.9] | 5.4% [3.4, 7.4] |
-| eeg_noisy | score_weighted | 9.3% [7.6, 11.0] | 21.6% [12.8, 30.4] | 5.5% [3.3, 7.8] |
-| eeg_noisy | score_quality | 7.9% [6.1, 9.7] | 9.8% [6.9, 12.8] | 6.1% [3.7, 8.5] |
-| eeg_noisy | decision_and | – | 62.6% [59.2, 65.9] | 1.2% [0.8, 1.7] |
-| eeg_noisy | decision_or | – | 5.5% [2.9, 8.2] | 25.8% [22.0, 29.7] |
+| eeg_noisy | eeg_only | 42.8% [40.2, 45.3] | 63.1% [55.5, 70.7] | 20.7% [13.6, 27.8] |
+| eeg_noisy | score_sum | 9.1% [7.3, 10.9] | 16.1% [11.0, 21.3] | 5.4% [3.5, 7.3] |
+| eeg_noisy | score_weighted | 9.6% [7.6, 11.6] | 17.7% [11.0, 24.4] | 5.6% [3.8, 7.5] |
+| eeg_noisy | score_quality | 8.4% [6.5, 10.2] | 9.9% [6.7, 13.1] | 6.2% [4.3, 8.0] |
+| eeg_noisy | score_adaptive | 10.2% [8.0, 12.4] | 21.3% [12.0, 30.6] | 5.8% [3.9, 7.6] |
+| eeg_noisy | decision_and | – | 65.8% [59.2, 72.4] | 1.2% [0.6, 1.9] |
+| eeg_noisy | decision_or | – | 6.6% [3.1, 10.0] | 26.8% [21.4, 32.2] |
+| eeg_noisy | decision_sum_floor | – | 46.2% [40.2, 52.3] | 2.8% [1.6, 3.9] |
 | both_noisy | ecg_only | 7.7% [5.9, 9.4] | 10.4% [5.8, 15.0] | 6.6% [4.4, 8.8] |
-| both_noisy | eeg_only | 27.4% [24.6, 30.3] | 36.1% [29.6, 42.5] | 21.5% [16.6, 26.5] |
-| both_noisy | score_sum | 6.5% [5.0, 8.0] | 9.9% [6.4, 13.3] | 5.0% [2.8, 7.1] |
-| both_noisy | score_weighted | 6.5% [5.1, 8.0] | 11.2% [6.9, 15.4] | 5.1% [2.8, 7.4] |
-| both_noisy | score_quality | 6.4% [4.8, 7.9] | 9.0% [6.0, 12.0] | 5.3% [3.0, 7.7] |
-| both_noisy | decision_and | – | 42.9% [37.0, 48.9] | 1.4% [0.6, 2.2] |
-| both_noisy | decision_or | – | 3.6% [1.9, 5.2] | 26.7% [22.0, 31.5] |
+| both_noisy | eeg_only | 29.9% [26.6, 33.2] | 40.6% [32.3, 48.9] | 21.6% [16.8, 26.5] |
+| both_noisy | score_sum | 6.9% [5.3, 8.5] | 9.2% [6.3, 12.2] | 5.4% [3.3, 7.4] |
+| both_noisy | score_weighted | 7.1% [5.5, 8.7] | 9.4% [6.2, 12.5] | 5.5% [3.6, 7.5] |
+| both_noisy | score_quality | 6.9% [5.2, 8.6] | 8.9% [5.4, 12.5] | 5.6% [3.6, 7.6] |
+| both_noisy | score_adaptive | 9.1% [6.6, 11.6] | 12.2% [7.4, 17.0] | 8.0% [4.4, 11.5] |
+| both_noisy | decision_and | – | 47.1% [40.3, 53.8] | 1.4% [0.7, 2.1] |
+| both_noisy | decision_or | – | 4.0% [1.1, 6.9] | 26.8% [22.8, 30.8] |
+| both_noisy | decision_sum_floor | – | 22.9% [16.8, 29.1] | 3.1% [1.5, 4.8] |
 
 ## Cross-modal attacks (E7)
 
@@ -267,20 +471,22 @@ Share of attack attempts accepted at the development EER threshold.
 
 | scenario | attack | ECG only | EEG only | score sum | score weighted | score quality | AND | OR |
 |---|---|---|---|---|---|---|---|---|
-| C | stolen_ecg | 90.7% | 27.4% | 71.6% | 68.4% | 73.2% | 24.3% | 93.9% |
-| C | stolen_eeg | 6.1% | 74.1% | 16.6% | 17.9% | 15.9% | 4.9% | 75.3% |
-| C | both_stolen | 90.7% | 74.1% | 92.5% | 92.1% | 92.5% | 67.6% | 97.3% |
-| C | zero_effort | 6.1% | 27.4% | 5.6% | 5.9% | 5.7% | 1.5% | 32.0% |
-| D | stolen_ecg | 90.7% | 14.3% | 39.6% | 37.0% | 44.3% | 12.7% | 92.4% |
-| D | stolen_eeg | 6.1% | 85.3% | 29.8% | 31.5% | 26.9% | 5.6% | 85.8% |
-| D | both_stolen | 90.7% | 85.3% | 93.8% | 93.8% | 93.8% | 77.4% | 98.6% |
-| D | zero_effort | 6.1% | 14.3% | 4.3% | 4.6% | 4.4% | 0.8% | 19.6% |
+| C | stolen_ecg | 90.7% | 28.5% | 76.2% | 75.4% | 79.1% | 25.7% | 93.4% |
+| C | stolen_eeg | 6.1% | 74.1% | 15.8% | 17.0% | 15.0% | 4.5% | 75.7% |
+| C | both_stolen | 90.7% | 74.1% | 93.0% | 92.9% | 92.9% | 67.7% | 97.1% |
+| C | zero_effort | 6.1% | 28.5% | 6.0% | 6.3% | 6.1% | 1.9% | 32.7% |
+| D | stolen_ecg | 90.7% | 16.7% | 48.7% | 46.1% | 52.9% | 14.8% | 92.6% |
+| D | stolen_eeg | 6.1% | 85.7% | 29.9% | 32.2% | 27.2% | 5.2% | 86.6% |
+| D | both_stolen | 90.7% | 85.7% | 95.4% | 95.6% | 95.1% | 77.8% | 98.6% |
+| D | zero_effort | 6.1% | 16.7% | 5.4% | 5.6% | 5.5% | 0.8% | 22.0% |
 
 ## Security evaluation
 
-### Enrollment-replay detection (S1)
+### Duplicate detection of the enrollment file (S1)
 
-| modality | re-encoded enrollment replays flagged | fresh genuine probes falsely flagged |
+A near-lossless copy (0.5 uV noise) of the enrollment recording is re-submitted. This is duplicate-file detection, not replay or liveness protection; see S5 in results_stage2.md for how easily it is evaded.
+
+| modality | re-encoded enrollment copies flagged | fresh genuine probes falsely flagged |
 |---|---|---|
 | ECG (real) | 89/89 | 0/991 (max similarity 0.99912 vs threshold 0.9995) |
 | EEG (synthetic) | 30/30 | 0/600 |
@@ -317,7 +523,7 @@ All attacks fail closed: **True**; unmodified control decrypts: **True**.
 | splice_3_of_5_attacker_beats | 39.0% |
 | splice_4_of_5_attacker_beats | 16.2% |
 
-Out of scope (cannot be evaluated with offline files): replay of a different recording of the victim (needs live acquisition / challenge-response); hardware presentation attacks (waveform generators, e.g. Eberz et al. NDSS 2017); template inversion and hill-climbing on the score API; side channels and compromise of the host running the vault.
+Out of scope (cannot be evaluated with offline files): liveness: distinguishing a replayed recording of the victim from a live one (needs live acquisition with challenge-response or presentation-attack detection); hardware presentation attacks (waveform generators, e.g. Eberz et al. NDSS 2017); template inversion and hill-climbing on the score API; side channels and compromise of the host running the vault.
 
 ## Synthetic EEG generator validation
 
@@ -332,4 +538,4 @@ Against the real reference: spectrum log10 RMSE 0.095 (1-40 Hz), channel-correla
 
 ## Compute
 
-Full experiment run: 31 min on 4 CPU cores. ECG scoring throughput: 89,744 attempt-template comparisons/s.
+Full experiment run: 93 min on 4 CPU cores. ECG scoring throughput: 114,748 attempt-template comparisons/s.

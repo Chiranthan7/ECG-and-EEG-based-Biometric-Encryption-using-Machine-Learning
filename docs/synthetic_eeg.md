@@ -88,9 +88,13 @@ above are configurable (`GeneratorConfig`, CLI `ecgauth generate-eeg`).
 
 ## 4. Calibration on real EEG
 
-Reference: PhysioNet **EEG Motor Movement/Imagery Database** (Schalk et al. 2004; ODC-By
-1.0), resting baselines R01 (eyes open) and R02 (eyes closed) of subjects S001-S030, the
-10 montage channels, 160 Hz. Downloaded from PhysioNet's official AWS open-data mirror and
+Reference: PhysioNet **EEG Motor Movement/Imagery Database** (`eegmmidb` 1.0.0; Schalk et al.
+2004, BCI2000; Goldberger et al. 2000; ODC-By 1.0). **30 participants (S001-S030), 60 recordings**:
+the 1-minute resting baselines R01 (eyes open) and R02 (eyes closed) of each participant, recorded
+with 64 channels at 160 Hz (EDF; 65 signals including the annotation channel), of which the 10
+montage channels Fp1, Fp2, F3, F4, C3, C4, P3, P4, O1, O2 are used. Preprocessing before measurement:
+60 Hz notch (US mains), 1 Hz high-pass (2nd-order Butterworth, zero phase); spectra by median Welch
+(2-s Hann windows); correlations after a 1-40 Hz band-pass. Downloaded from PhysioNet's official AWS open-data mirror and
 checked against the published SHA-256 sums. Only summary statistics are stored
 (`src/ecgauth/synthetic_eeg/reference_stats.json`, 48 KB); no raw EEG is redistributed.
 
@@ -126,9 +130,11 @@ The negative control (Scenario A) checks this empirically: see below.
 | C | 0.5 | 0.481 | 0.350 | 0.93 |
 | D | 1.0 | 0.768 | 0.650 | 0.83 |
 
-* **Negative control passes:** with lambda = 0, features carry no subject information
-  (ICC ≈ 0) and nearest-centroid re-identification is not above chance. So no shortcut
-  exists through metadata or RNG artefacts.
+* **Negative control passes across sessions:** with lambda = 0, features carry no subject information
+  across sessions (ICC ≈ 0) and nearest-centroid re-identification is not above chance. *Within* one
+  session, however, recordings share session-level parameters (jitter, electrode gains), so they
+  resemble each other even at lambda = 0 (Stage 2, section 9): protocols must never pair enrollment and
+  probe EEG from the same synthetic session.
 * **Identity is monotone in lambda** for every feature group (spectral, peaks, asymmetry,
   Hjorth). Connectivity carries little identity by design: the correlation length is a
   population constant.
@@ -138,7 +144,7 @@ The negative control (Scenario A) checks this empirically: see below.
 * **Artefact rates follow the configuration** (blinks 4.15/min vs 4 configured). SNR (1-45 Hz vs >55 Hz
   floor) about 12.9 dB.
 
-## 7. Known limitations
+## 7. Known limitations (Stage 1 list; see section 10 for the Stage-2 update)
 
 * Single aperiodic exponent: real EEG falls more steeply above about 30 Hz than one 1/f slope.
 * Channel correlation is one distance-decay curve (MAE 0.12 vs real); real coherence is
@@ -149,3 +155,85 @@ The negative control (Scenario A) checks this empirically: see below.
 * Identity is defined by the parameters we chose to vary. Real EEG identity may live in
   features this model does not contain.
 * Calibrated on 30 young-to-middle-aged adults of one database and one amplifier.
+
+## 8. Independent validation against held-out real EEG (Stage 2)
+
+`ecgauth validate-eeg-heldout` → `experiments/results/eeg_realism.json`, figure
+[s2_eeg_realism.png](figures/s2_eeg_realism.png). The generator (calibrated on S001-S030) is compared
+with **S031-S060 of the same database, never used for calibration**: 30 real subjects vs 30 synthetic
+subjects at lambda = 1 (the setting meant to reproduce the real between-subject spread), one 60-s
+recording per state, processed by identical code. Main results (full table in
+[results_stage2.md](results_stage2.md#synthetic-eeg-vs-held-out-real-eeg)):
+
+| Property | Agreement |
+|---|---|
+| PSD shape (1-40 Hz) | eyes open: median log10 RMSE 0.11; eyes closed: 0.25 (synthetic falls off faster above ~15 Hz); synthetic between-subject spread 1.4-1.6x the real one |
+| Band powers (relative) | eyes closed: theta, alpha, beta, gamma within 0.3 SD, delta lower (-0.6 SD); eyes open: within 0.25 SD except gamma (+0.42 SD) |
+| Inter-channel correlation | pattern r = 0.94 (broadband) / 0.92 (alpha), MAE 0.07-0.16 |
+| Temporal structure | alpha bursts, envelope variability and Hjorth parameters close in eyes-closed data; **synthetic EEG is Gaussian** (kurtosis ≈ 0.0-0.4 vs 1.3-2.0 real; skewness ≈ 0 vs 0.06-0.36 real); in eyes-open data faster autocorrelation decay, less envelope variability and higher Hjorth mobility (all KS p < 0.001) |
+| Artefacts | frontal blink-like deflections: 6 vs 18 per minute (eyes closed), equal mean but different distribution (eyes open); less high-frequency (EMG-like) power |
+| Recording condition | posterior alpha eyes-closed / eyes-open ratio 4.6 synthetic vs 2.2 real: reactivity overstated |
+| Distinguishability | a classifier separates real from synthetic 4-s epochs with **AUC 0.98-0.995** (0.80-0.85 with spectral features only) |
+| Subject consistency | real: 93% within-recording and 53% eyes-open vs eyes-closed re-identification; synthetic: 83-90% within recording at every lambda (session-level similarity, not identity) and only 13-30% across states |
+
+**Interpretation.** The generator reproduces the *summary statistics it was built to reproduce*
+(spectral shape, band powers, spatial correlation) on new people, but it is **not realistic EEG** at the
+level of waveforms: it is Gaussian, its artefacts are simpler, its eyes-closed/open contrast is too strong,
+and a simple classifier can tell it apart. Real EEG identity is also more stable across recording
+conditions than the generator's: the generator places identity only in the parameters it varies.
+
+## 9. Identity controls and sensitivity (Stage 2)
+
+`ecgauth stage2 multiseed` → `experiments/results/stage2.json`, figures
+[s2_identity_controls.png](figures/s2_identity_controls.png),
+[s2_identity_strength.png](figures/s2_identity_strength.png),
+[s2_session_variability.png](figures/s2_session_variability.png).
+
+* **Multiple seeds** (5 master seeds x 10 splits, 90 subjects): Track B EER 50.2% (A), 37.8% (B),
+  25.5% (C), 14.8% (D); per-seed means vary by at most 2.2 percentage points.
+* **Label-permutation test** (per split, 200 permutations of subject labels on the score matrix): identity is
+  detected in 10% of splits at lambda = 0 (nominal rate 5%; 1 of 10 splits) and in 100% of splits for B, C, D.
+* **Random identity assignment** (every recording generated from a random subject, lambda unchanged):
+  chance in every scenario (49.7-50.3%).
+* **Generator metadata only** (artefact counts and amplitudes, recording ID): chance (50.5%), never significant.
+* **Signal-quality index only**: *not* at chance for lambda > 0 (35.5% in D). The SQI depends on EEG
+  amplitude, which is a subject parameter; quality-weighted fusion therefore uses some identity. This is a
+  legitimate property, not a leak, but it must be kept in mind.
+* **Session-index leakage**: cross-subject similarity does not depend on sharing a session index
+  (Mann-Whitney p = 0.62).
+* **Same-session fingerprint**: two recordings of the *same* synthetic session identify each other even at
+  lambda = 0 (Track C sensitivity variant: same-day EEG EER 8.4% at lambda = 0). Track C therefore uses an
+  independent EEG session per ECG recording.
+* **Identity strength** (seed 0): EEG-only EER falls smoothly 51% → 47% → 38% → 31% → 26% → 22% → 19% → 15%
+  for lambda = 0, 0.1, 0.25, 0.375, 0.5, 0.625, 0.75, 1.
+* **Session variability** (an assumption: default = real within-recording SD): at lambda = 0.5, EEG-only EER
+  is 22% / 26% / 35% / 45% for 0.5x / 1x / 2x / 4x. **This uncalibrated parameter moves the results as much
+  as lambda does**; eegmmidb has one session per subject, so it cannot be calibrated here.
+
+## 10. Limitations (updated in Stage 2)
+
+1. **Not human EEG.** Gaussian signals, simplified artefacts, overstated alpha reactivity; a classifier
+   separates them from real EEG almost perfectly. Results on synthetic EEG are statements about the
+   simulation.
+2. **Identity is what we put in.** Subject identity exists only in the varied parameters (spectral offsets,
+   peaks, IAF, exponent, topography). Real EEG identity is more stable across conditions (53% vs 13-30%
+   eyes-open/closed re-identification) and may live in features this model lacks.
+3. **Session variability is unknown.** It is the single most influential assumption for Tracks B and C;
+   real cross-day EEG variability must come from a multi-session dataset.
+4. **Which lambda is "realistic" is unknown.** lambda = 1 reproduces the *between-subject spread of
+   single recordings*; it does not reproduce real *cross-session* identifiability, which this database cannot measure.
+5. **Session-level similarity** exists at any lambda; protocols must not share synthetic sessions between
+   enrollment and probes (fixed in Stage 2).
+6. Calibrated on 30 young-to-middle-aged adults from one database and amplifier; 10 channels; resting state only.
+
+## 11. Alternative generation techniques considered
+
+| Technique | Why not used (yet) |
+|---|---|
+| Phase-randomised / IAAFT surrogates of real recordings | would copy real subjects' spectra, i.e. their identity, into synthetic "subjects" (identity leakage), and only cover the recorded people |
+| Multivariate autoregressive (MVAR) models fitted per subject | same leakage issue; also needs per-subject fits and a model of between-session drift |
+| Neural-mass models (e.g. Jansen-Rit) | more physiological alpha generation and non-Gaussian waveforms, but many weakly identifiable parameters; a candidate to fix limitation 1 |
+| GANs / diffusion models | need large multi-session training data, may memorise training subjects, and make identity strength hard to control; unsuitable for a controlled identity experiment |
+
+The parametric generator was kept because it gives **explicit, controllable identity** and cannot leak
+real subjects' identity. The realism gaps above are its price.

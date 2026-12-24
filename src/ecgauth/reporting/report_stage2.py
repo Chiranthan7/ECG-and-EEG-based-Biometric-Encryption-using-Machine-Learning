@@ -49,7 +49,11 @@ def section_stage2(s2) -> list[str]:
             rows.append([s, _ci(r["eer_unk"]), f"{_pct(r['eer_unk']['seed_range'][0])}–{_pct(r['eer_unk']['seed_range'][1])}",
                          _ci(r.get("eer_enr"))])
     L += [_table(["scenario", "EER vs never-enrolled %", "per-seed range %", "EER vs enrolled impostors %"], rows), ""]
-    L += ["**Identity-strength sweep** (seed 0, 10 splits) and **session-variability sweep** (lambda = 0.5):", ""]
+    L += ["**Identity-strength sweep** and **session-variability sweep** (lambda = 0.5); both use master seed 0 "
+          "only (10 splits per row), so every row has the same splits:", ""]
+    sw = s2.get("sweeps_seed0", {})
+    tb_all, tc_all = tb, tc
+    tb, tc = sw.get("track_b", tb), sw.get("track_c", tc)
     rows = []
     for r in sorted([r for r in tb if r["method"] == "eeg_lda" and (r["setting"].startswith(("lambda_", "scenario_")))],
                     key=lambda r: (r["identity_strength"]["mean"] if isinstance(r.get("identity_strength"), dict)
@@ -69,11 +73,12 @@ def section_stage2(s2) -> list[str]:
         e = _row(tc, setting=st, method="ecg_only")
         rows.append([f"{v:g}", _ci((b or {}).get("eer_unk")), _ci((c or {}).get("eer_unk")), _ci((e or {}).get("eer_unk"))])
     L += [_table(["session variability (x default)", "Track B EEG %", "Track C fusion %", "Track C ECG only %"], rows), ""]
+    tb, tc = tb_all, tc_all
     L += ["**Shortcut and leakage controls** (seed 0, 10 splits; share of splits whose own label-permutation test "
           "has p < 0.05 - about 5% expected when there is no information):", ""]
     rows = []
     for s in "ABCD":
-        g = lambda m, s=s: _row(tb, setting=f"scenario_{s}", method=m) or {}  # noqa: E731
+        g = lambda m, s=s: _row(sw.get("track_b", tb), setting=f"scenario_{s}", method=m) or {}  # noqa: E731
         lp = g("control:label_permutation")
         rows.append([s, _ci(g("eeg_lda").get("eer_unk")),
                      f"{_pct(lp.get('null_mean', {}).get('mean'))} / {_pct(lp.get('perm_significant', {}).get('mean'), 0)}%",
