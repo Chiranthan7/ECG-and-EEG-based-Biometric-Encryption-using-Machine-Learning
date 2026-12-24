@@ -250,7 +250,7 @@ def fig_ecg_extra(r: dict, out: Path):
                     marker="o", color=col, capsize=3, label=lab)
     ax.set_xlabel("beats per attempt (about 0.8 s each)")
     ax.set_ylabel("EER")
-    ax.set_title("Longer attempts, lower error")
+    ax.set_title("Error falls from 1 to 3 beats, then plateaus")
     ax.set_ylim(bottom=0)
     ax.legend()
     ax = axes[1]
@@ -364,13 +364,13 @@ def fig_robustness(r: dict, out: Path):
     ax.set_xlabel("ECG probe SNR (white noise)")
     ax.set_ylabel("rate at the development threshold")
     ax.set_title("ECG robustness: noise")
-    ax.legend(fontsize=8.5)
+    ax.legend(fontsize=8.5, loc="upper left")
     other = [x for x in t4 if x["degradation"] in ("gain", "wander", "mains")]
     if other:
         txt = "\n".join(f"{x['degradation']} {x['level']:g}: FRR {_m(x, 'frr@eer')[0]:.3f}, FAR {_m(x, 'far_unk@eer')[0]:.3f}"
                         for x in other)
-        ax.text(0.02, 0.97, txt, transform=ax.transAxes, va="top", fontsize=7.5, color=TEXT,
-                bbox={"facecolor": "white", "edgecolor": GRID})
+        ax.text(0.0, -0.24, "Other degradations (at the development threshold):\n" + txt, transform=ax.transAxes,
+                va="top", fontsize=7.5, color=TEXT)
     ax = axes[1]
     t5 = r["E5_eeg_robustness"]["table"]
     for j, knob in enumerate(("noise_scale", "artefact_scale")):

@@ -8,8 +8,12 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from ..utils.logging import get_logger
 from .inputs import InputError
 from .service import AuthService
+
+log = get_logger(__name__)
+UNEXPECTED = "❌ Unexpected server error (details in the server log). Your data was not stored."
 
 ABOUT = """
 **What this is.** A research prototype of multimodal ECG + EEG biometric verification.
@@ -30,7 +34,8 @@ detected (only re-submission of the enrollment recording is). Not for real secur
 
 def _fmt_decision(d) -> str:
     lines = [f"### {'🔓 UNLOCKED' if d.accepted else '🔒 LOCKED'} — user `{d.user_id}`, mode `{d.mode}`", ""]
-    lines.append(f"- Attempts accepted: **{d.attempts_accepted} / {d.attempts}** (more than half required)")
+    if d.attempts:
+        lines.append(f"- Attempts accepted: **{d.attempts_accepted} / {d.attempts}** (more than half required)")
     if d.mean_llr:
         ev = ", ".join(f"{m.upper()} {v:+.2f}" for m, v in d.mean_llr.items())
         lines.append(f"- Mean evidence (LLR, >0 favours the claim): {ev}; threshold {d.threshold_llr:+.2f} ({d.rule})")
@@ -58,6 +63,9 @@ def build_ui(service: AuthService):
             r = service.enroll(uid, ecg, eeg, secret or None, overwrite=bool(replace))
         except InputError as e:
             return f"❌ {e}"
+        except Exception:  # never show stack traces in the UI; log them for the operator
+            log.exception("enrollment failed")
+            return UNEXPECTED
         q = []
         if "ecg" in r["quality"]:
             q.append(f"ECG {r['quality']['ecg']['beats_accepted']} clean beats")
@@ -71,6 +79,9 @@ def build_ui(service: AuthService):
             return _fmt_decision(service.verify(uid, mode, ecg, eeg))
         except InputError as e:
             return f"❌ {e}"
+        except Exception:  # never show stack traces in the UI; log them for the operator
+            log.exception("verification failed")
+            return UNEXPECTED
 
     def list_users():
         us = service.users()

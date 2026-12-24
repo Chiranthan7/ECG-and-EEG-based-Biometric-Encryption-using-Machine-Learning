@@ -55,7 +55,7 @@ The v1 notebook, its results, figures and demo files are preserved unchanged in
 
 ### Engineering
 * `src/ecgauth` package with CLI (`ecgauth ...`), YAML configs, structured logging and type hints.
-* 87 pytest tests (signal processing, features, generator, verifiers, fusion, protocol, vault,
+* 88 pytest tests (signal processing, features, generator, verifiers, fusion, protocol, vault,
   replay, inputs, service integration), GitHub Actions on Python 3.12/3.13, `ruff`.
 * Pinned `requirements-lock.txt`, verified in a clean virtual environment.
 
@@ -81,3 +81,7 @@ The v1 notebook, its results, figures and demo files are preserved unchanged in
   requirement only.
 * Calibrator crash on uninformative modalities fixed (LLR clamped to 0).
 * The K = 10 beat sweep crashed on short enrollment records. Enrollment now always uses all clean beats.
+* Path objects were mistaken for upload objects (Path.name is only the file name); found by the tests.
+* The template store crashed if its directory was removed while the app ran; it now recreates it, and
+  the UI shows a clear message instead of a stack trace for unexpected errors.
+* A "0 / 0 attempts" line was shown for rejected replays; it is now hidden.

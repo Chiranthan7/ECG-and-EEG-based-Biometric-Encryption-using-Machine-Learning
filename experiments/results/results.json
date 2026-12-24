@@ -114,10 +114,10 @@
     }
   },
   "timing": {
-    "ecg_corpus_s": 0.8545060157775879,
-    "ecg_protocol_run_s": 0.20089963000009448,
-    "ecg_scores_per_s": 129298.39641809088,
-    "total_s": 1971.3102328777313
+    "ecg_corpus_s": 0.880281925201416,
+    "ecg_protocol_run_s": 0.2894454589995803,
+    "ecg_scores_per_s": 89744.02324286479,
+    "total_s": 1841.821410894394
   },
   "splits": [
     {

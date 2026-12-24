@@ -37,6 +37,7 @@ class TemplateStore:
         return self._path(user_id).exists()
 
     def save(self, rec: UserRecord) -> None:
+        self.root.mkdir(parents=True, exist_ok=True)      # tolerate the directory being removed while running
         fd, tmp = tempfile.mkstemp(dir=self.root, suffix=".tmp")
         with os.fdopen(fd, "w") as f:
             json.dump(rec.__dict__, f)

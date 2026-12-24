@@ -66,3 +66,12 @@ def test_users_listing_and_delete(service, demo_dir):
     assert "tmp_user" in [u["user_id"] for u in service.users()]
     service.delete("tmp_user")
     assert "tmp_user" not in [u["user_id"] for u in service.users()]
+
+
+def test_store_survives_directory_removal(artifacts_path, demo_dir, tmp_path):
+    import shutil
+
+    s = AuthService(artifacts_path, tmp_path / "app")
+    shutil.rmtree(tmp_path / "app" / "templates")
+    ecg, eeg = files(demo_dir, "Person_05", "enroll")
+    assert s.enroll("Person_05", ecg, eeg)["user_id"] == "Person_05"
