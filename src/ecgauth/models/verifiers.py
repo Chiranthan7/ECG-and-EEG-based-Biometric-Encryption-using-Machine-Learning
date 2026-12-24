@@ -63,9 +63,21 @@ class Verifier(ABC):
     def embed(self, X: np.ndarray) -> np.ndarray: ...
 
     def enroll(self, user: str, X: np.ndarray) -> None:
+        self.templates[user] = self.compute_template(X)
+
+    def compute_template(self, X: np.ndarray) -> np.ndarray:
+        """Template from enrollment samples (what the application persists; no raw signal)."""
         if len(X) == 0:
-            raise ValueError(f"no enrollment samples for {user!r}")
-        self.templates[user] = self._make_template(self.embed(self._impute(X)))
+            raise ValueError("no enrollment samples")
+        return self._make_template(self.embed(self._impute(X)))
+
+    def without_templates(self) -> Verifier:
+        """Shallow copy holding only the background model (for persisting/sharing)."""
+        import copy
+
+        v = copy.copy(self)
+        v.templates = {}
+        return v
 
     def _make_template(self, E: np.ndarray) -> np.ndarray:
         return E.mean(axis=0)

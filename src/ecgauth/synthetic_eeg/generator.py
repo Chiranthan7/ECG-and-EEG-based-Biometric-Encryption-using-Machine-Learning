@@ -258,7 +258,7 @@ class SyntheticEEGGenerator:
             events.append({"type": "emg", "t": float(i0 / fs), "dur_s": float(dur), "amp_uv": float(amp)})
         for _ in range(rng.poisson(cfg.pop_rate_per_min * cfg.artefact_scale * minutes)):
             ch, t0, amp = int(rng.integers(c)), rng.uniform(0, n / fs), rng.uniform(*cfg.pop_uv) * rng.choice([-1, 1])
-            x[ch] += amp * np.where(t >= t0, np.exp(-(t - t0) / 0.3), 0.0)
+            x[ch] += amp * np.exp(-np.maximum(t - t0, 0.0) / 0.3) * (t >= t0)
             events.append({"type": "pop", "t": float(t0), "channel": self.cfg.channels[ch], "amp_uv": float(amp)})
         return x, events
 

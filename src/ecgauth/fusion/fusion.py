@@ -28,6 +28,16 @@ from sklearn.linear_model import LogisticRegression
 from ..evaluation.metrics import eer, threshold_at_far
 
 SCORE_RULES = ("sum", "weighted", "quality")
+
+
+def _logreg() -> LogisticRegression:
+    """Weakly regularised, class-balanced logistic regression across scikit-learn versions
+    (``C`` is deprecated in favour of ``alpha = 1/C`` from 1.10)."""
+    import inspect
+
+    if "alpha" in inspect.signature(LogisticRegression).parameters:
+        return LogisticRegression(class_weight="balanced", alpha=1e-3)
+    return LogisticRegression(class_weight="balanced", C=1e3)
 DECISION_RULES = ("and", "or")
 
 
@@ -45,7 +55,7 @@ class ScoreCalibrator:
     def fit(self, genuine: np.ndarray, impostor: np.ndarray) -> ScoreCalibrator:
         s = np.concatenate([genuine, impostor]).reshape(-1, 1)
         y = np.concatenate([np.ones(len(genuine)), np.zeros(len(impostor))])
-        lr = LogisticRegression(class_weight="balanced", C=1e3).fit(s, y)
+        lr = _logreg().fit(s, y)
         self.slope, self.intercept = float(lr.coef_[0, 0]), float(lr.intercept_[0])
         if self.slope <= 0:
             self.slope, self.intercept, self.informative = 0.0, 0.0, False
@@ -98,8 +108,7 @@ class FusionModel:
         mods = list(dev_scores)
         gen = np.stack([llr[m][0] for m in mods], axis=1)
         imp = np.stack([llr[m][1] for m in mods], axis=1)
-        lr = LogisticRegression(class_weight="balanced", C=1e3).fit(
-            np.vstack([gen, imp]), np.concatenate([np.ones(len(gen)), np.zeros(len(imp))]))
+        lr = _logreg().fit(np.vstack([gen, imp]), np.concatenate([np.ones(len(gen)), np.zeros(len(imp))]))
         w = np.maximum(lr.coef_[0], 0.0)
         w = w / w.sum() * len(mods) if w.sum() > 0 else np.ones(len(mods))
         fm.weights = dict(zip(mods, map(float, w), strict=True))

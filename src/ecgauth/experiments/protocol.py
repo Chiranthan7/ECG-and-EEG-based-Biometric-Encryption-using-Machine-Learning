@@ -129,8 +129,11 @@ class ProtocolBuilder:
             recs = self.by_person[p]
             if enrolled:
                 enr, probes = recs[0], recs[1:]
+                # enrollment uses every accepted beat; if the record is shorter than one probe
+                # window, a single enrollment "window" holds all of its beats
+                wins = _windows(enr.n, self.k) or ([np.arange(enr.n)] if enr.n else [])
                 v.enrollment[p] = [self._eeg_link(Attempt(p, enr.key, j, "enrollment", -1, w), p, -1, True)
-                                   for j, w in enumerate(_windows(enr.n, self.k))]
+                                   for j, w in enumerate(wins)]
                 enr_date = enr.rec_date
             else:
                 probes, enr_date = recs, None

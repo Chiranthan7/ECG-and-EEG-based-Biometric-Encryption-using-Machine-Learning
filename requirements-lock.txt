@@ -1,0 +1,15 @@
+# Exact versions used to produce the committed results (Python 3.13, Linux x86-64).
+# Install with:  pip install -r requirements-lock.txt && pip install -e . --no-deps
+numpy==2.5.3
+scipy==1.18.1
+pandas==3.0.5
+scikit-learn==1.10.0
+wfdb==6.3.0
+PyWavelets==1.10.0
+pycryptodome==4.8.0
+matplotlib==3.11.2
+PyYAML==6.0.3
+joblib==1.6.0
+gradio==6.34.0
+pytest==9.1.1
+ruff==0.17.8
