@@ -1,0 +1,30 @@
+# Full experiment suite (about 1 hour on 4 CPU cores). All numbers in the README come from this run.
+seed: 0
+n_splits: 10            # repeated random subject splits (dev_fit / dev_cal / dev_unknown / enrolled / unknown)
+k_beats: 5              # beats per ECG attempt (about 4 s); one 4-s EEG epoch per attempt
+data:
+  ecgid_root: data/raw/ecgiddb
+  cache_dir: .cache
+ecg:
+  base_feature_sets: [waveform, fiducial, spectral, legacy]
+  feature_sets: [waveform, fiducial, spectral, legacy, waveform+fiducial, waveform+spectral]
+  verifiers: [correlation, zscore, knn, lda, rf]
+  k_sweep: [1, 3, 5, 10]
+  gallery_sizes: [8, 16, 0]   # 0 = all enrolled evaluation users
+eeg:
+  n_subjects: 90        # one synthetic EEG subject per ECG-ID person (chimeric pairing in Track C)
+  n_sessions: 3         # session 0 = enrollment, sessions 1-2 = probes
+  epoch_s: 4.0
+  scenarios: [A, B, C, D]
+  verifiers: [zscore, knn, lda]
+  ablation_scenarios: [C, D]
+fusion:
+  scenarios: [A, B, C, D]
+  feature_verifier: lda
+  robustness_scenario: C
+robustness:
+  ecg: {noise: [30, 20, 10, 5], gain: [0.5, 2.0], wander: [0.5], mains: [0.2]}
+  eeg: {noise_scale: [2, 4, 8], artefact_scale: [3, 6]}
+  fusion: {ecg_noise_db: 10, eeg_noise_scale: 8}
+attacks:
+  scenarios: [C, D]

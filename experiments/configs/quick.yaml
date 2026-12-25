@@ -1,0 +1,19 @@
+# Smoke-test configuration (a few minutes): same code paths, fewer splits and conditions.
+seed: 0
+n_splits: 2
+ecg:
+  feature_sets: [waveform, fiducial]
+  verifiers: [correlation, lda, rf]
+  k_sweep: [5]
+eeg:
+  n_subjects: 90
+  scenarios: [A, C]
+  verifiers: [zscore, lda]
+  ablation_scenarios: [C]
+fusion:
+  scenarios: [A, C]
+robustness:
+  ecg: {noise: [10], gain: [2.0]}
+  eeg: {noise_scale: [4]}
+attacks:
+  scenarios: [C]

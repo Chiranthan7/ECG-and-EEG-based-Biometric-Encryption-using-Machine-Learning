@@ -1,0 +1,93 @@
+{
+  "note": "ECG: PhysioNet ECG-ID (ODC-By 1.0). EEG: synthetic (ecgauth generator), paired with the ECG person by the artifact pairing (chimeric).",
+  "files": [
+    {
+      "person": "Person_01",
+      "role": "enroll",
+      "ecg_record": "Person_01/rec_1",
+      "ecg_date": "2004-12-07",
+      "eeg_synthetic_subject": 15,
+      "eeg_session": 0
+    },
+    {
+      "person": "Person_01",
+      "role": "verify",
+      "ecg_record": "Person_01/rec_2",
+      "ecg_date": "2004-12-07",
+      "eeg_synthetic_subject": 15,
+      "eeg_session": 1
+    },
+    {
+      "person": "Person_04",
+      "role": "enroll",
+      "ecg_record": "Person_04/rec_1",
+      "ecg_date": "2005-03-15",
+      "eeg_synthetic_subject": 46,
+      "eeg_session": 0
+    },
+    {
+      "person": "Person_04",
+      "role": "verify",
+      "ecg_record": "Person_04/rec_2",
+      "ecg_date": "2005-03-15",
+      "eeg_synthetic_subject": 46,
+      "eeg_session": 1
+    },
+    {
+      "person": "Person_05",
+      "role": "enroll",
+      "ecg_record": "Person_05/rec_1",
+      "ecg_date": "2005-03-15",
+      "eeg_synthetic_subject": 1,
+      "eeg_session": 0
+    },
+    {
+      "person": "Person_05",
+      "role": "verify",
+      "ecg_record": "Person_05/rec_2",
+      "ecg_date": "2005-03-15",
+      "eeg_synthetic_subject": 1,
+      "eeg_session": 1
+    },
+    {
+      "person": "Person_09",
+      "role": "enroll",
+      "ecg_record": "Person_09/rec_1",
+      "ecg_date": "2005-03-15",
+      "eeg_synthetic_subject": 72,
+      "eeg_session": 0
+    },
+    {
+      "person": "Person_09",
+      "role": "verify",
+      "ecg_record": "Person_09/rec_2",
+      "ecg_date": "2005-03-15",
+      "eeg_synthetic_subject": 72,
+      "eeg_session": 1
+    },
+    {
+      "person": "Person_15",
+      "role": "enroll",
+      "ecg_record": "Person_15/rec_1",
+      "ecg_date": "2005-04-26",
+      "eeg_synthetic_subject": 55,
+      "eeg_session": 0
+    },
+    {
+      "person": "Person_15",
+      "role": "verify",
+      "ecg_record": "Person_15/rec_2",
+      "ecg_date": "2005-04-26",
+      "eeg_synthetic_subject": 55,
+      "eeg_session": 1
+    },
+    {
+      "person": "Person_33",
+      "role": "verify",
+      "ecg_record": "Person_33/rec_2",
+      "ecg_date": "2005-05-12",
+      "eeg_synthetic_subject": 66,
+      "eeg_session": 1
+    }
+  ]
+}

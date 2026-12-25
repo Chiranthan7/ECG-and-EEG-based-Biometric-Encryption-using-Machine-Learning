@@ -1,0 +1,87 @@
+name: tests
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  # Exact environment that produced the committed results (requirements-lock.txt, all transitive pins).
+  locked:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+          cache-dependency-path: requirements-lock.txt
+      - name: Install the locked environment (no resolver, exact versions)
+        run: |
+          python -m pip install --upgrade pip
+          pip install --no-deps -r requirements-lock.txt
+          pip install --no-deps -e .
+          pip check
+      - name: Lint
+        run: ruff check src tests
+      - name: Unit and integration tests (offline, bundled data only)
+        run: pytest -m "not slow"
+      - name: Slow tests (generator validation)
+        run: pytest -m slow
+      - name: Gradio UI builds (no server, no network)
+        run: python -c "from ecgauth.application.service import AuthService; from ecgauth.application.ui import build_ui; import tempfile; build_ui(AuthService('artifacts/ecgauth_artifacts.joblib', tempfile.mkdtemp()))"
+
+  # Latest versions allowed by pyproject.toml: early warning for upstream breakage.
+  latest:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Install (resolver picks the newest compatible versions)
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[app,dev]"
+          pip freeze
+      - name: Tests
+        run: pytest -m "not slow"
+
+  # End-to-end pipeline on real downloaded data with the locked environment (documentation commands).
+  smoke:
+    runs-on: ubuntu-latest
+    needs: locked
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: requirements-lock.txt
+      - name: Install the locked environment
+        run: |
+          python -m pip install --upgrade pip
+          pip install --no-deps -r requirements-lock.txt
+          pip install --no-deps -e .
+      - name: Download ECG-ID (checksum-verified)
+        run: ecgauth download ecgid
+      - name: Synthetic EEG generator and validation
+        run: |
+          ecgauth generate-eeg --subjects 3 --sessions 2 --duration 12 --out /tmp/eeg
+          ecgauth validate-eeg --subjects 6 --sessions 2 --out /tmp/eeg_validation.json
+      - name: ECG, EEG and fusion experiments (quick configuration)
+        run: ecgauth experiments --config experiments/configs/quick.yaml --out /tmp/results
+      - name: Enrollment study
+        run: ecgauth stage2 enrollment --splits 2 --out /tmp/results
+      - name: Report and figures from the smoke results
+        run: |
+          ecgauth report --results /tmp/results --out /tmp/results.md
+          head -40 /tmp/results.md

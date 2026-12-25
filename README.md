@@ -1,217 +1,219 @@
-# ECG + EEG Based Biometric Authentication with Lock / Unlock Using Machine Learning
+# Multimodal ECG + EEG Biometric Verification
 
-> Multimodal biometric authentication prototype: ECG heartbeats and EEG features of a few people are processed into per-beat feature vectors, a Random Forest verifies a claimed identity, and only a successful verification releases the AES-256-GCM key that unlocks the person's secret. Final-year project, BMSCE.
+**Real ECG, calibrated synthetic EEG, real paired validation data, open-set evaluation, fusion, robustness and security analysis.**
 
-![Python](https://img.shields.io/badge/Python-3.10+-blue.svg)
-![scikit--learn](https://img.shields.io/badge/scikit--learn-1.3+-orange.svg)
-![Gradio](https://img.shields.io/badge/Gradio-4.0+-yellow.svg)
-![License](https://img.shields.io/badge/License-MIT-green.svg)
-![Status](https://img.shields.io/badge/Status-Research%20prototype-lightgrey.svg)
+[![tests](https://github.com/Chiranthan7/ECG-and-EEG-based-Biometric-Encryption-using-Machine-Learning/actions/workflows/tests.yml/badge.svg)](https://github.com/Chiranthan7/ECG-and-EEG-based-Biometric-Encryption-using-Machine-Learning/actions/workflows/tests.yml)
+![Python](https://img.shields.io/badge/python-3.12%20%7C%203.13-blue)
+![License](https://img.shields.io/badge/license-MIT-green)
+![Status](https://img.shields.io/badge/status-research%20prototype-lightgrey)
 
-<a href="https://colab.research.google.com/github/Chiranthan7/ECG-and-EEG-based-Biometric-Encryption-using-Machine-Learning/blob/main/ecg_eeg_biometric_pipeline.ipynb"><img src="https://colab.research.google.com/assets/colab-badge.svg" alt="Open In Colab"/></a>
+A research prototype that asks: **when does combining ECG and EEG actually improve biometric
+verification, and when does it not?** It verifies people from **real ECG** (90 people, PhysioNet
+ECG-ID), generates **synthetic EEG** whose identity information can be dialled from none to real-world
+spread, fuses the two at feature, score and decision level, checks the conclusions on **real paired
+ECG + EEG** recordings, and attacks the whole system. A small local app locks a secret with AES-256-GCM
+and releases it only after verification.
 
----
+> **Scope, stated plainly.** ECG is real. **Most EEG is synthetic**, and the main multimodal results
+> pair real ECG persons with synthetic EEG subjects (*chimeric*): they describe a simulation. The only
+> real paired ECG + EEG data available are single-session and small (31 + 11 people), and there **fusion
+> did not beat ECG alone**. The vault does **biometric-gated key release**, not biometric key
+> derivation. An uploaded file cannot prove liveness. This is not a security product.
 
-> ### Read this first: what the data is and what the numbers mean
->
-> * **The dataset is a merged (chimeric) multimodal dataset.** ECG recordings and per-person EEG data were combined into one record per person and joined by a common **`person_id`**, which appears on both sides (ECG via `subjects.csv`, EEG via the `person_label` column). The two signals were not recorded together from the same session.
-> * **The EEG part of the dataset is synthetic.** Each person has 40 rows of 38 generated EEG features (band powers, alpha peak, symmetry indices). They are not computed from recorded brain signals and are not time-aligned with the ECG. Results that include EEG mainly show that the generator gave each person different average values; they are **not** evidence that real EEG works this well.
-> * **The ECG recordings appear to be real.** Their format and headers (500 Hz, 20 s, `ECG I` / `ECG I filtered`, age, sex, recording date) match the public PhysioNet **ECG-ID** database. See [`data/README.md`](data/README.md).
-> * **Scale:** 5 people, 2 same-day ECG recordings each. Every result here is a proof of concept, not a population-level claim.
-> * **Lock / unlock is biometric-gated key release.** The AES key is random and held by the system; it is released only when verification passes. The key is **not** derived from the biometric signal (see [Limitations](#limitations)).
-> * This version corrects errors in an earlier version that made it report 100% accuracy. See [Corrections](#corrections-to-the-earlier-version).
+![Identity strength vs fusion](docs/figures/s2_identity_strength.png)
 
----
+## Key results
 
-## Table of Contents
+Attempt = 5 heartbeats (≈ 4 s) and/or one 4-s EEG epoch. Every threshold, calibration, weight and model
+choice comes from development persons; evaluation persons include **never-enrolled impostors**. Intervals
+are 95%. Full generated tables: [results.md](docs/results.md) (main suite) and
+[results_stage2.md](docs/results_stage2.md) (Stage 2).
 
-- [Project idea](#project-idea)
-- [System architecture](#system-architecture)
-- [Methodology](#methodology)
-- [Results](#results)
-- [Demo](#demo)
-- [Corrections to the earlier version](#corrections-to-the-earlier-version)
-- [Repository structure](#repository-structure)
-- [How to run](#how-to-run)
-- [Limitations](#limitations)
-- [Future work](#future-work)
-- [Ethics and privacy](#ethics-and-privacy)
-- [Authors](#authors)
-- [Acknowledgments](#acknowledgments)
-- [References](#references)
-- [Citation](#citation)
-- [License](#license)
+### Real ECG (Track A, ECG-ID, 90 people)
 
----
-
-## Project idea
-
-Passwords and tokens can be stolen; fingerprints and faces can be copied from the outside of the body. ECG (heart) and EEG (brain) signals come from inside the body and are produced only by a living person, which makes them interesting candidates for biometrics that are harder to spoof.
-
-This project builds the full chain for a small group of people:
-
-1. **Data:** a merged ECG + EEG dataset of a few people, where each person's ECG recordings and EEG data are linked by a common person ID.
-2. **Processing:** clean the ECG, find every heartbeat, extract features from each beat, and fuse them with EEG features.
-3. **Authentication:** a person claims an identity and presents a new recording; the system accepts or rejects the claim.
-4. **Lock / unlock:** each person's secret is locked with AES-256-GCM; a successful authentication unlocks it, a failed one leaves it locked.
-
-## System architecture
-
-![System Architecture](docs/system_architecture.png)
-
-### Authentication flow
-
-![Activity Diagram](docs/authentication_activity_flow.png)
-
-![Use case diagram](docs/use_case.png)
-
----
-
-## Methodology
-
-Everything below is implemented in [`ecg_eeg_biometric_pipeline.ipynb`](ecg_eeg_biometric_pipeline.ipynb).
-
-**0. Merging by person ID.** `subjects.csv` maps every `person_id` to its ECG folder/records and its EEG file; every EEG row also carries the ID in `person_label`. The notebook joins the two modalities on `person_id`, asserts that the ECG person and the EEG label agree for every merged row, and exports the merged per-beat table (`data/merged_ecg_eeg_features.csv`, one row per heartbeat with `person_id`, session, record, beat index, EEG row and all 88 features). The ID is the join key and the **target label**; it is never given to the model as an input, because a column that already contains the answer would make the result meaningless.
-
-**1. Enrollment vs. verification data.** For every person, ECG recording `rec_1` plus EEG rows 1–20 form the **enrollment** session (used for training and for choosing the threshold). ECG recording `rec_2` plus EEG rows 21–40 form the **verification** session, which the model never sees during training. No beat and no EEG row appears on both sides.
-
-**2. ECG preprocessing.** Lead I is band-pass filtered (1–40 Hz, zero-phase Butterworth) to remove baseline wander and noise. R-peaks are detected directly on the signal (polarity-aware peak detection, minimum 300 ms apart). The detector finds **all 100 of the 100** R-peaks annotated in the `.atr` files (±50 ms), and also finds the beats in the unannotated second half of each recording. Each beat is a 0.70 s window (0.25 s before, 0.45 s after the R-peak), covering the P-QRS-T complex. Incomplete beats at the edges are dropped. Result: 230 beats (111 enrollment, 119 verification).
-
-![R-peak detection](docs/ecg_rpeak_detection.png)
-
-**3. ECG features: 50 per beat.**
-
-| Family | # | Features |
-|---|---|---|
-| Time domain | 15 | mean, std, variance, median, max, min, peak-to-peak, RMS, energy, zero-crossing rate, derivative mean & energy, R amplitude, pre/post-R slope |
-| Frequency domain (Welch) | 10 | total power, dominant frequency, band powers 0–5 / 5–15 / 15–40 Hz, spectral centroid, mean & median frequency, spectral entropy, spectral flatness |
-| Wavelet (Daubechies db4, level 4) | 20 | mean, variance, energy and entropy of each of the 5 sub-bands |
-| Non-linear | 3 | approximate entropy, sample entropy, Higuchi fractal dimension |
-| Rhythm | 2 | RR interval to the previous and to the next beat |
-
-**4. EEG features and fusion.** The 38 synthetic EEG features (`person_label` kept as the label, not as a feature) of the same `person_id` are paired with beats (beat *i* ↔ EEG row *i* mod 20 within a session; there is no real time alignment). Feature-level fusion by concatenation gives an **88-dimensional** vector (50 ECG + 38 EEG). Every experiment is reported for **ECG only**, **EEG only** and **Fused** so the contribution of the synthetic EEG is visible.
-
-**5. Model.** Median imputation (sample entropy is occasionally undefined) followed by a Random Forest (300 trees, `random_state=42`). The Random Forest was fixed in advance as the main model; other classifiers are shown only for comparison.
-
-**6. Verification decision.** An authentication attempt uses a window of 5 consecutive beats (≈ 4 s). Its score for a claimed identity is the mean predicted probability of that identity over the beats; the claim is accepted if score ≥ τ. The threshold τ is chosen **from enrollment data only** (5-fold out-of-fold scores on `rec_1`), then frozen.
-
-**7. Evaluation.**
-* *Identification:* per-beat accuracy on the held-out recording.
-* *Verification, S1 (enrolled impostors):* person A presents their own signal but claims to be enrolled person B.
-* *Verification, S2 (unknown impostors):* leave-one-person-out. The model is trained on 4 people and the 5th, never enrolled, tries to pass as each of them. This is the realistic attack a closed-set classifier is weakest against.
-* Metrics: FAR (false accept rate), FRR (false reject rate) at τ, and EER (equal error rate, threshold-free).
-
-**8. Lock / unlock.** At enrollment, each person's secret is encrypted with AES-256-GCM under a fresh random 256-bit key held by a vault object. At verification, the vault releases the key and decrypts only if the claim is accepted. GCM authenticates the ciphertext, so tampering makes decryption fail (demonstrated in the notebook).
-
----
-
-## Results
-
-All numbers come from [`docs/results.json`](docs/results.json), written by the notebook. Training is on `rec_1`; testing is on the held-out `rec_2`.
-
-### Identification (which of the 5 people produced each beat?)
-
-| Modality | Features | Test beats | Accuracy | Errors |
-|---|---|---|---|---|
-| **ECG only (real signals)** | 50 | 119 | **99.2%** | 1 |
-| EEG only (synthetic) | 38 | 119 | 98.3% | 2 |
-| Fused ECG + EEG | 88 | 119 | 100% | 0 |
-
-![Confusion matrices](docs/identification_confusion_matrices.png)
-
-### Verification (authentication), Random Forest, 5 beats per attempt
-
-| Modality | τ | S1 FAR | S1 FRR | S1 EER | S2 FAR | S2 FRR | S2 EER |
-|---|---|---|---|---|---|---|---|
-| **ECG only** | 0.48 | **0%** | 20% | 0% | 17.5% | 5% | 13.8% |
-| EEG only (synthetic) | 0.34 | 0% | 0% | 0% | 12.5% | 0% | 1.2% |
-| Fused ECG + EEG | 0.48 | 0% | 15% | 0% | 10% | 0% | 6.9% |
-
-S1 = 20 genuine / 80 enrolled-impostor attempts. S2 = 80 genuine / 80 unknown-impostor attempts (pooled over 5 leave-one-out folds).
-
-![Verification results](docs/verification_results.png)
-
-**What this shows.**
-
-* ECG beats from a **new recording** are identified almost perfectly, and **no enrolled impostor was ever accepted** (S1 FAR 0%).
-* The honest weak point is the **un-enrolled impostor** (S2): with only 4–5 people, an outsider can resemble an enrolled person closely enough to be accepted in 10–17.5% of attempts. This is the main reason a larger population is needed before any real-world claim.
-* The threshold is learned on the enrollment recording, where genuine scores are higher than on a new recording, so some genuine attempts are rejected (S1 FRR 15–20%). For a lock, failing closed is the safer error.
-* Adding the synthetic EEG lowers the errors, as expected from its construction. It shows the fusion pipeline works end to end, not that real EEG would help by this much.
-
-### Additional analysis (in the notebook)
-
-* **Classifier comparison** (section 7.1): Extra Trees, SVM (RBF) and Logistic Regression under the same protocol. SVM had the lowest unknown-impostor EER (ECG 5.0%, Fused 0%), but it was compared on the same 5 people and recordings, so this ranking is indicative only.
-* **ECG feature-family ablation** (section 7.2): time-domain and frequency-domain features carry most of the identity information (≈ 90% beat accuracy each on their own). RR-interval features alone are weak (53%), as expected, because heart rate changes between recordings.
-* **Beats per attempt** (section 7.3): trade-off between login time (1 to 10 beats ≈ 0.8 to 8 s) and error rate.
-
----
-
-## Demo
-
-A Gradio app asks for a claimed person ID and a **probe ZIP**. The notebook writes probe ZIPs to [`demo_samples/`](demo_samples/), and they contain **only held-out verification data** (`rec_2` + EEG rows 21–40), so the demo never authenticates with training data.
-
-| Genuine: Person 2's probe, claims ID 2 | Impostor: Person 3's probe, claims ID 2 |
+| | Result |
 |---|---|
-| ![Success](screenshots/demo_unlock_genuine.png) | ![Failure](screenshots/demo_locked_impostor.png) |
+| Dev-selected system, 10 splits | **EER 8.0% [6.6, 9.4]** vs never-enrolled impostors; person-balanced (every person counts once) **6.5% [5.2, 7.9]**; cross-day 8.1% [5.2, 11.1] (20 people) |
+| Operating points (thresholds from development data) | EER threshold: FRR 10.6%, FAR 6.4%. FAR ≤ 1% threshold: FAR 1.3%, **FRR 36%** |
+| Stability over 5 seeds × 10 splits (fixed waveform + LDA) | 6.9% [6.0, 7.8]; per-seed means 6.2-8.1% (seed 0, used above, is the least favourable) |
+| v1 design (handcrafted features + closed-set Random Forest) | 11.9% [9.8, 14.0] |
+| Noise robustness | EER 7.5-8.1% from clean down to 5 dB SNR (FRR rises to 15% at 5 dB); gain and mains hum: no effect |
+| Enrollment | a second (same-day) enrollment recording, multi-templates or quality filtering: ≤ 0.4 pp, not significant. Subject-specific (Z-norm) thresholds lower EER by 1.3 pp but their thresholds do not transfer (FRR at FAR 1%: 69% vs 36%), and the gain vanishes with an independent cohort. **Kept: one recording, global threshold.** |
 
-![Gradio interface](screenshots/demo_interface.png)
+### Synthetic EEG (Track B, generated)
 
-On the five held-out sessions, all 20 impostor combinations stay locked, and four of the five genuine sessions unlock. Person 1's genuine session scores 0.47 against τ ≈ 0.48 and stays locked: a false reject, shown in the notebook rather than hidden.
+| | Result |
+|---|---|
+| EEG-only EER by identity strength (5 seeds × 10 splits) | **A 50.2%** (no identity = chance) · B 37.8% · C 25.5% · D 14.8%; per-seed spread ≤ 2.2 pp |
+| Shortcut controls | label-permutation null, random identity per recording and generator metadata are all at chance; no session-index leakage (p = 0.62). The signal-quality index carries some identity (35.5% EER in D): it depends on EEG amplitude |
+| Main assumption | session-to-session variability is not measurable in the calibration data; doubling it raises EER from 26% to 35% (λ = 0.5) |
+| Realism vs 30 **held-out** real subjects | band powers mostly within 0.3 SD (delta -0.6 SD eyes closed), channel-correlation pattern r = 0.92-0.97; but synthetic EEG is Gaussian (kurtosis ≈ 0 vs 1.3-2.0 real), alpha reactivity is overstated, and a classifier tells real from synthetic with **AUC 0.98-0.995**. It is *not* realistic EEG |
 
----
+### Simulated multimodal (Track C: real ECG + synthetic EEG, chimeric; 5 seeds × 10 splits)
 
-## Corrections to the earlier version
+| | ECG only | Score-sum fusion | Difference (corrected 95% CI) | Splits where fusion is better |
+|---|---|---|---|---|
+| A · no EEG identity | 6.9% | 6.9% | +0.00 pp [-0.15, +0.15] | – |
+| B · weak | 6.9% | 6.8% | -0.13 pp [-1.20, +0.93] | – |
+| C · moderate | 6.9% | **6.0%** | -0.86 pp [-4.00, +2.28], p = 0.58 | 41 / 50 (all 5 seeds) |
+| D · strong | 6.9% | **4.4%** | -2.47 pp [-6.63, +1.69], p = 0.24 | 46 / 50 (all 5 seeds) |
 
-The first version of this repository reported **100% test accuracy**. Re-checking the code against the data found the following problems, all fixed here:
+* **Fusion helps only when EEG carries identity** (EEG-only EER ≲ 30%), the gain is larger for cross-day
+  probes (C -1.5 pp, D -3.7 pp), and it is **consistent in direction but not statistically confirmed**
+  under a correction for overlapping splits (Stage 1's p = 0.004 / 0.002 were anti-conservative).
+* **Fusion trusts EEG.** If the EEG stream is broken (permuted at test time) fusion becomes worse than ECG
+  alone (+3.0 pp in C, +9.5 pp in D). With heavily noisy EEG, the plain sum is worse than ECG (9.1% vs 8.1%);
+  quality weighting limits the damage (8.4%).
+* **Simplest is best:** learned, quality and adaptive weights never beat the calibrated sum.
+* **Compromised modality:** a stolen ECG plus the attacker's EEG passes the sum rule 79% (C) / 50% (D);
+  a per-modality floor cuts this to 49% / 22% at +9-10 pp genuine rejection; AND to 24% / 14% at much higher
+  rejection. Replay of both signals passes every rule.
 
-| Problem in the earlier version | Effect | Fix |
+### Real paired ECG + EEG (Track D)
+
+| | ECG only | EEG only | Fusion (sum) |
+|---|---|---|---|
+| **D2** EEGMAT, awake, 31 people, same pipeline as Track C | **10.0%** (cross-condition 13.8%) | 18.9% (23.8%) | 11.7% (15.8%): **+1.7 pp vs ECG**, CI [-8.6, +12.0] |
+| **D1** MIT-BIH PSG, sleep, 11 people, 1 EEG channel | 13.0% | 37.3% | 33.6% (pre-specified sum); post-hoc rules mixed |
+
+Natural ECG-EEG pairing vs random re-pairing made no detectable difference (D2: -0.8 pp, p = 0.80),
+consistent with the independence assumed in Track C. **No public dataset with paired ECG + EEG on several
+days was found** ([survey](docs/paired_data.md)).
+
+### Security
+
+| | Result |
+|---|---|
+| Duplicate-submission check | catches re-uploads of the enrollment file or an accepted probe (100%); **evaded** by resampling the file by 1% (0% flagged, 100% accepted) or adding 20 dB noise. Not replay or liveness protection |
+| Heartbeat splicing (3 of 5 beats from the attacker; 5 seeds × 10 splits) | default `standard` profile (mean of beats) accepts **35%**; operator-selectable `hardened` profile (min of beats, own calibration) **8%**, but EER +1.7 pp, zero-effort FAR +1.7 pp at the EER threshold and **+17 pp genuine rejection at FAR ≤ 1%** ([security profiles](docs/security_profiles.md)). Through the app (signal-level splice): 10/25 vs 1/25 accepted |
+| Re-enrollment takeover (found in review) | before: re-enrolling as a victim released the victim's secret; **fixed** (secret destroyed on replacement; hardened profile refuses replacement) |
+| Template substitution (attacker writes the data directory) | v2.0 plaintext store: attacker accepted, secret released. **v2.1: templates sealed with AES-256-GCM, fails closed** |
+| Vault tampering | 10 / 10 cases fail closed |
+
+## Contents
+
+[Objectives](#research-objectives) · [Architecture](#architecture) · [Data](#data-and-provenance) ·
+[Synthetic EEG](#synthetic-eeg-methodology) · [Pipelines and fusion](#authentication-pipelines-and-fusion) ·
+[Protocol](#experimental-protocol-and-statistics) · [Figures](#figures) · [Security](#security-findings) ·
+[Limitations](#limitations) · [Install](#install-and-reproduce) · [App](#application) ·
+[Layout](#repository-layout) · [References](#references)
+
+## Research objectives
+
+1. A leakage-free **open-set** ECG verification baseline on all 90 ECG-ID persons.
+2. A **calibrated, configurable synthetic EEG generator** with controllable identity strength, validated
+   against held-out real EEG and protected by shortcut controls.
+3. A fair comparison of ECG-only, EEG-only and feature-, score- and decision-level fusion, with negative
+   controls, multiple seeds and statistics that respect overlapping splits.
+4. An independent check on **real paired** ECG + EEG.
+5. **Robustness**, **attack** and **template-security** evaluation, and an honest threat model.
+6. A tested, reproducible codebase and a local demo.
+
+**Not claimed:** novelty of ECG biometrics or of ECG + EEG fusion (both are published; see
+[methodology](docs/methodology.md#1-research-question-and-positioning)), real multimodal performance,
+liveness, or production security.
+
+## Architecture
+
+![Architecture](docs/figures/architecture.png)
+
+## Data and provenance
+
+| Data | Use | Source, licence |
 |---|---|---|
-| Every annotation in the `.atr` files was treated as an R-peak, but each file marks 10 R-peaks (`N`) **and** 10 T-waves (`t`). | Half of the "beats" were windows centred on T-waves; only roughly the first half (8–11 s) of each 20 s recording was used. | R-peaks are detected from the signal and checked against the `N` annotations (100/100 found). |
-| "RR intervals" were computed between consecutive annotations, i.e. alternating R→T and T→R gaps. Poincaré SD1/SD2/ratio were computed once per person and copied onto every beat. | A constant per-person value is effectively the label: those 3 columns **alone** gave 100% accuracy. | Removed. Rhythm features are now real per-beat RR intervals. |
-| Random 70/30 split of beats pooled from both recordings. | Neighbouring beats of the same recording were in train and test. | Train on `rec_1`, test on `rec_2`. |
-| The demo authenticated with the same files the model was trained on. | Success was guaranteed. | Demo probes contain held-out data only. |
-| The AES key was described as "regenerated from the biometric template, never stored", but the code looked up a key computed once from stored training templates. | The description did not match the code. | Described honestly as biometric-gated key release, with a random key. |
-| AES-CBC without authentication. | Ciphertext tampering undetected. | AES-256-GCM. |
-| EEG described as "raw EEG"; ECG source not credited; diagrams showed steps that did not exist (e.g. "Signals valid?", "conf > 60%"). | Misleading documentation. | Documentation and diagrams regenerated from the actual code (`docs/make_diagrams.py`). |
+| **ECG-ID** 1.0.0: 310 lead-I recordings, 90 persons, 20 s at 500 Hz; 20 persons on several days | Track A; ECG of Track C | PhysioNet, ODC-By 1.0 |
+| **eegmmidb** 1.0.0, S001-S030: 60 resting recordings (eyes open R01 / closed R02), 10 of 64 channels, 160 Hz | generator calibration (summary statistics only) | PhysioNet, ODC-By 1.0 |
+| **eegmmidb** S031-S060 (never used for calibration) | held-out realism validation | PhysioNet, ODC-By 1.0 |
+| **EEGMAT** 1.0.0: 36 people (31 usable), 19-ch EEG + ECG, rest + arithmetic task | Track D2 | PhysioNet, ODC-By 1.0 |
+| **MIT-BIH Polysomnographic** 1.0.0: 11 C3-O1 records | Track D1 | PhysioNet, ODC-By 1.0 |
+| **Synthetic EEG** | Track B; EEG of Track C | generated; reproducible from config + seed |
 
----
+All downloads come from PhysioNet's official open-data mirror with SHA-256 verification
+(`ecgauth download …`); raw data are not committed. See the [data card](docs/data_card.md).
 
-## Repository structure
+## Synthetic EEG methodology
 
-```
-├── ecg_eeg_biometric_pipeline.ipynb   # full pipeline: data → features → evaluation → lock/unlock → Gradio
-├── requirements.txt
-├── data/
-│   ├── ECG_EEG_DATASET.zip            # 5 persons: subjects.csv + ECG rec_1/rec_2 (WFDB) + synthetic EEG CSV
-│   ├── merged_ecg_eeg_features.csv    # merged per-beat table (person_id + 88 features), written by the notebook
-│   └── README.md                      # dataset description and provenance
-├── demo_samples/
-│   └── Person_0X_probe.zip            # held-out probes for the demo (rec_2 + EEG rows 21–40)
-├── docs/
-│   ├── results.json                   # every number quoted in this README
-│   ├── identification_confusion_matrices.png
-│   ├── verification_results.png
-│   ├── ecg_rpeak_detection.png
-│   ├── system_architecture.png, authentication_activity_flow.png, use_case.png
-│   └── make_diagrams.py               # regenerates the three diagrams
-├── screenshots/                       # Gradio demo screenshots
-├── LICENSE
-└── README.md
-```
+10-channel time series ([method](docs/synthetic_eeg.md), [code](src/ecgauth/synthetic_eeg/generator.py)):
+aperiodic 1/f background plus theta / alpha / beta / gamma peaks (specparam-style), distance-based channel
+correlation, waxing and waning rhythms, session and recording jitter, electrode gains, blinks, muscle
+bursts, electrode pops, mains and drift. Calibrated on summary statistics of 60 real resting recordings.
+**Identity strength λ** scales only the between-person spread: A (λ = 0), B (0.25), C (0.5), D (1.0 = the
+real between-person spread of single recordings). Limitations, realism tests and alternatives considered:
+[synthetic_eeg.md §8-11](docs/synthetic_eeg.md#8-independent-validation-against-held-out-real-eeg-stage-2).
 
----
+![Realism](docs/figures/s2_eeg_realism.png)
 
-## Tech stack
+## Authentication pipelines and fusion
 
-Python · `wfdb` (ECG I/O) · `scipy` (filtering, peak detection, Welch PSD) · `pywavelets` · `scikit-learn` · `pycryptodome` (AES-256-GCM) · `gradio` · `matplotlib`
+* **ECG** ([code](src/ecgauth/signal/ecg.py)): notch + 0.5-40 Hz band-pass; Pan-Tompkins-style R-peaks
+  (adaptive threshold, T-wave rejection, search-back, polarity vote; 99.2% sensitivity / 99.1% PPV on
+  3,059 annotations); flat-line and artefact masks; beat quality control; z-normalised beat waveform.
+* **EEG** ([code](src/ecgauth/features/eeg.py)): notch + 1-45 Hz, 4-s epochs with a robust artefact flag,
+  135 features (band powers, peaks, asymmetry, Hjorth, connectivity).
+* **Verifiers** ([code](src/ecgauth/models/verifiers.py)): open-set, enroll without retraining (LDA +
+  cosine, z-score, kNN, correlation); background learned on development persons. Closed-set RF = v1 baseline.
+* **Fusion** ([code](src/ecgauth/fusion/fusion.py)): logistic calibration to log-likelihood ratios; score
+  sum (default), learned weights, quality weights, adaptive quality-dependent weights; decision AND / OR /
+  sum + per-modality floor; feature-level concatenation; missing-modality fallback.
 
----
+## Experimental protocol and statistics
 
-## How to run
+* **Subject roles redrawn in each split:** `dev_fit` (projections), `dev_cal` + `dev_unknown`
+  (calibration, thresholds, model selection), `enrolled` (earliest recording enrolls, the rest are probes),
+  `unknown` (never enroll, attack). 10 splits per seed; 5 seeds for the stability study.
+* **Tracks never mixed:** A real ECG · B synthetic EEG · C real ECG + synthetic EEG (one independent
+  synthetic EEG session per ECG recording) · D real paired ECG + EEG.
+* **Statistics:** FAR / FRR at development thresholds, EER, person-balanced EER with person-level
+  bootstrap, and the **Nadeau-Bengio corrected resampled t-test** for paired comparisons over splits that
+  share people.
+* **Stage-2 verification** found and fixed 11 problems in Stage 1, including EEG epoch reuse in Track C,
+  split seeds that ignored the master seed, anti-conservative p-values and plaintext templates:
+  [methodology.md §8](docs/methodology.md#8-stage-2-verification-errors-found-and-how-they-were-corrected).
+  Narrative: [stage2_report.md](docs/stage2_report.md).
 
-**Google Colab:** click the *Open in Colab* badge and run all cells. The first cell installs the dependencies and clones the repository (for the dataset); the last cell opens the Gradio demo with a public link.
+## Figures
 
-**Locally:**
+| | |
+|---|---|
+| ![multi-seed](docs/figures/s2_multiseed_fusion.png) | ![controls](docs/figures/s2_identity_controls.png) |
+| ![real paired](docs/figures/s2_real_paired.png) | ![enrollment](docs/figures/s2_enrollment.png) |
+| ![ECG verifiers](docs/figures/ecg_verifier_comparison.png) | ![robustness](docs/figures/robustness.png) |
+
+More: [docs/figures/](docs/figures/).
+
+## Security findings
+
+Threat model, attack matrix, key management and privacy: [docs/threat_model.md](docs/threat_model.md).
+
+![Splicing defences](docs/figures/s2_splicing_defences.png)
+
+* **Gated release, not key derivation.** Whoever holds the vault file and its KEK decrypts without any
+  biometric; key-file mode keeps the key next to the vault, so use passphrase mode
+  (`ECGAUTH_VAULT_PASSPHRASE`).
+* **Templates are sealed** (AES-256-GCM, HKDF subkey of the KEK, user-bound): substitution, editing and
+  plaintext downgrade fail closed.
+* **No liveness:** a different genuine recording of the victim is accepted at the genuine rate; full
+  replay of both modalities passes every fusion rule.
+* **Two security profiles**, fixed by the operator: `standard` (default; mean-of-beats, evidence shown, the
+  basis of every number above) and `hardened` (min-of-beats with its own calibration, no score disclosure,
+  quality gate, lockout after 5 rejections, no re-enrollment from the app). Hardened blocks most splicing but
+  costs genuine users and raises zero-effort FAR at the EER threshold, so it is not the default
+  ([decision](docs/security_profiles.md)). Neither profile stops replay of a complete recording.
+* **Wrong vault passphrase** is detected immediately (key-check value), not later as "tampered templates".
+
+## Limitations
+
+* **Multimodal conclusions come from simulation.** Synthetic EEG is distinguishable from real EEG, its
+  identity exists only in the parameters we vary, and its session variability is an assumption. On real
+  paired data (one session) fusion did not help.
+* **Small, narrow populations:** ECG-ID is 90 people from one lab and device; cross-day results rest on 20
+  people; repeated splits share people, so intervals describe this population.
+* **Operating point:** at FAR ≤ 1%, about a third of genuine attempts are rejected; errors concentrate in a
+  few users.
+* **Security:** no liveness or replay protection; splicing accepted under the default profile (35% at 3 of 5 beats);
+  sealed records have no rollback protection; gated key release only; no audit log.
+
+## Install and reproduce
 
 ```bash
 git clone https://github.com/Chiranthan7/ECG-and-EEG-based-Biometric-Encryption-using-Machine-Learning.git
@@ -222,114 +224,113 @@ cd ECG-and-EEG-based-Biometric-Encryption-using-Machine-Learning
 ```
 
 ```bash
-pip install -r requirements.txt
+pip install --no-deps -r requirements-lock.txt && pip install --no-deps -e .
+```
+
+Tests (offline, about 30 s):
+
+```bash
+pytest
+```
+
+Data (760 MB in total; ECG-ID alone is 16 MB) and the main experiments (about 1 h on 4 cores):
+
+```bash
+ecgauth download all
 ```
 
 ```bash
-jupyter notebook ecg_eeg_biometric_pipeline.ipynb
+ecgauth experiments --config experiments/configs/full.yaml
 ```
 
-Run all cells. The notebook extracts `data/ECG_EEG_DATASET.zip`, runs the full evaluation (a few minutes on a CPU), rewrites the figures in `docs/` and the probes in `demo_samples/`, and starts the demo at `http://127.0.0.1:7860`. To run everything without starting the demo (e.g. in CI), set the environment variable `LAUNCH_DEMO=0`.
+Stage-2 studies, real paired data, generator validation, security, figures and reports:
 
-**Using the demo:** enter a claimed ID (1–5), upload e.g. `demo_samples/Person_02_probe.zip`, press **Authenticate**. Claiming a different ID with the same file shows an impostor attempt being refused.
+```bash
+ecgauth stage2 all && ecgauth paired-real && ecgauth validate-eeg && ecgauth validate-eeg-heldout
+```
 
-To regenerate the diagrams: `python docs/make_diagrams.py`.
+```bash
+ecgauth security && ecgauth figures && ecgauth report
+```
 
----
+Every command with its runtime, and determinism vs stability: [docs/reproducibility.md](docs/reproducibility.md).
+CI runs the locked environment on Python 3.12 and 3.13, the newest dependencies, and an end-to-end smoke run.
 
-## Limitations
+## Application
 
-* **Synthetic EEG.** The EEG features are generated, not measured, and carry no real alignment with the ECG. The fused results cannot be read as evidence about real multimodal biometrics.
-* **Merged (chimeric) persons.** ECG and EEG are linked only by the assigned `person_id`, not by being recorded from the same body at the same time. Chimeric datasets are an accepted way to prototype multimodal fusion, but they assume the modalities are independent and can misestimate fused performance (Poh and Bengio, reference 15).
-* **Very small population.** 5 people. Unknown-impostor error rates in particular will change with more people; real evaluation needs tens to hundreds of subjects (e.g. the full ECG-ID database has 90 people and 310 recordings).
-* **Same-day sessions.** `rec_1` and `rec_2` were recorded on the same day. ECG changes with posture, heart rate, stress, medication and over months; cross-day evaluation is a stronger test.
-* **Few attempts.** S1 has 20 genuine attempts per configuration, so a single error moves FRR by 5 percentage points. Treat the numbers as rough.
-* **Threshold from a single enrollment recording.** τ is tuned on scores from the same recording it was trained on, which are optimistic.
-* **Key release, not key generation.** The AES key is random and stored by the vault. Anyone who reads the vault's storage gets the keys without any biometric. A true biometric cryptosystem binds or derives the key from the signal with a *fuzzy commitment* or *fuzzy extractor*. We checked feasibility on this data: only about 30–40 stable feature bits per person exist, many correlated, which would give a key far too weak to be meaningful. So this prototype does not claim it.
-* **No liveness or replay protection.** A recorded ECG file can be replayed. Live sensors, challenge-response and signal-quality checks would be needed.
-* **Closed-set classifier.** The model always distributes probability over enrolled people; open-set methods (per-user templates, one-class models, score normalisation) are better suited to rejecting outsiders.
+```bash
+ecgauth app
+```
 
-## Future work
+For the hardened security profile:
 
-* Replace the synthetic EEG with **real EEG** recorded together with the ECG (e.g. an OpenBCI headset + AD8232 ECG front-end) for each participant.
-* Evaluate on the **full ECG-ID database** (90 people) and on cross-day sessions; report FAR / FRR / EER with confidence intervals.
-* Enroll from **several sessions** per person and use open-set scoring to lower the unknown-impostor FAR.
-* Learn features directly from raw beats with 1-D CNN / LSTM models, compared under the same held-out protocol.
-* Study **fuzzy extractors / fuzzy commitment** with stronger, decorrelated binary features so that the key itself can be derived from the signal.
-* Add liveness checks and test replay, template-inversion and hill-climbing attacks.
-* Continuous authentication with a wearable sensor.
+```bash
+ecgauth app --profile hardened
+```
 
----
+The app opens at http://127.0.0.1:7860, runs locally (no share link, analytics off) and has four tabs:
+**Enroll** (ID, ECG and/or EEG, optional secret), **Verify** (ECG / EEG / fusion), **Enrolled users** and
+**About & limitations**. Try it with the held-out files in [`demo_samples/`](demo_samples/): enroll with
+`Person_04_enroll_*`, verify with `Person_04_verify_*`, present `Person_33_verify_*` (never enrolled) as
+Person_04, or re-submit a file. Each decision states its reason, the per-modality evidence, signal-quality
+warnings and the duplicate check.
 
-## Ethics and privacy
+![Demo](docs/screenshots/demo.gif)
 
-ECG and EEG are health data:
+## Repository layout
 
-* **Consent.** Any new data collection needs ethics-committee-approved informed consent explaining storage, processing and deletion.
-* **Data minimisation.** Keep only what authentication needs; do not retain raw signals longer than necessary.
-* **Template protection.** Biometrics cannot be changed like a password; a production system should use cancelable or protected templates.
-* **No medical inference.** ECG/EEG also reveal health information (arrhythmia, neurological markers). Authentication features must not be used for medical inference, and applicable regulations (e.g. GDPR, HIPAA, India's DPDP Act) apply.
-
----
-
-## Authors
-
-This work was carried out as part of the *Project Work – 2* course (Course Code: 24AM7PWPW2) for the 7th semester of the B.E. in Artificial Intelligence and Machine Learning programme at **B.M.S. College of Engineering**, Bengaluru, an Autonomous Institute affiliated with Visvesvaraya Technological University (VTU), Belagavi.
-
-| Name | USN | Role |
-| --- | --- | --- |
-| **C M Chiranthan Gowda** | 1BM22AI035 | Team Lead |
-| Anand Naik H | 1BM22AI013 | Team Member |
-| Amogh G | 1BM22AI011 | Team Member |
-| Om Arya B S | 1BM22AI086 | Team Member |
-
-**Project guide:** Prof. Spoorthi G S, Assistant Professor, Department of Machine Learning, BMSCE.
-
----
-
-## Acknowledgments
-
-The authors thank Prof. Spoorthi G S for her guidance throughout the project, Dr. M. Dakshayini (Professor and Head, Department of Machine Learning, BMSCE) for her valuable suggestions, and Dr. Bheemsha Arya (Principal, BMSCE) for providing the facilities and academic environment that made this work possible. The ECG recordings correspond to the PhysioNet ECG-ID database by T. S. Lugovaya; the authors acknowledge PhysioNet and the WFDB tooling that underpins the ECG processing.
-
----
+```
+src/ecgauth/
+  data/            PhysioNet downloader (checksums), ECG-ID, EEGMAT and MIT-BIH PSG loaders
+  signal/          ECG + EEG preprocessing, R-peaks, quality, perturbations
+  features/        ECG (waveform, fiducial, spectral, legacy) and EEG features
+  synthetic_eeg/   generator, calibration, validation, held-out realism tests
+  models/          open-set verifiers (+ RF baseline)
+  fusion/          calibration, score / decision fusion, missing-modality fallback
+  evaluation/      metrics, person bootstrap, corrected resampled t-test
+  experiments/     protocol, pipelines, runner E1-E7, enrollment and multi-seed studies, Track D
+  security/        AES-GCM vault + sealer, duplicate check, attacks S1-S10
+  application/     inputs, sealed template store, service, Gradio UI, artifacts
+  reporting/       figures, diagram, results.md and results_stage2.md generators
+  cli.py           `ecgauth` command
+tests/             116 pytest tests (115 offline + 1 slow)
+experiments/       configs/ and results/ (JSON written by the commands above)
+docs/              methodology, synthetic EEG, paired data, threat model, data / model cards, results, figures
+artifacts/         background models for the app (trained on non-demo persons)
+demo_samples/      held-out ECG (ECG-ID) and synthetic EEG files for the demo
+notebooks/         result overview and generator explorer
+legacy/v1/         the original notebook, results and figures (unchanged)
+```
 
 ## References
 
-1. L. Breiman, "Random Forests," Machine Learning, vol. 45, no. 1, pp. 5–32, 2001, doi: 10.1023/A:1010933404324.
-2. J. Daemen and V. Rijmen, The Design of Rijndael: AES — The Advanced Encryption Standard. Berlin, Heidelberg: Springer-Verlag, 2002.
-3. A. L. Goldberger, L. A. N. Amaral, L. Glass, J. M. Hausdorff, P. Ch. Ivanov, R. G. Mark, J. E. Mietus, G. B. Moody, C.-K. Peng, and H. E. Stanley, "PhysioBank, PhysioToolkit, and PhysioNet: Components of a New Research Resource for Complex Physiologic Signals," Circulation, vol. 101, no. 23, pp. e215–e220, 2000, doi: 10.1161/01.CIR.101.23.e215.
-4. T. S. Lugovaya, "Biometric human identification based on electrocardiogram," Master's thesis, Faculty of Computing Technologies and Informatics, Electrotechnical University "LETI", Saint-Petersburg, Russian Federation, 2005. (ECG-ID Database, PhysioNet, doi: 10.13026/C2J01F.)
-5. G. B. Moody, R. G. Mark, and A. L. Goldberger, "PhysioNet: A Web-Based Resource for the Study of Physiologic Signals," IEEE Engineering in Medicine and Biology Magazine, vol. 20, no. 3, pp. 70–75, May/June 2001, doi: 10.1109/51.932728.
-6. M. Dworkin, "Recommendation for Block Cipher Modes of Operation: Galois/Counter Mode (GCM) and GMAC," NIST Special Publication 800-38D, 2007, doi: 10.6028/NIST.SP.800-38D.
-7. Y. Dodis, L. Reyzin, and A. Smith, "Fuzzy Extractors: How to Generate Strong Keys from Biometrics and Other Noisy Data," in Advances in Cryptology – EUROCRYPT 2004, LNCS 3027, pp. 523–540, 2004, doi: 10.1007/978-3-540-24676-3_31.
-8. A. Juels and M. Wattenberg, "A Fuzzy Commitment Scheme," in Proc. 6th ACM Conference on Computer and Communications Security (CCS), pp. 28–36, 1999, doi: 10.1145/319709.319714.
-9. N. Karimian, Z. Guo, M. Tehranipoor, and D. Forte, "Highly Reliable Key Generation From Electrocardiogram (ECG)," IEEE Transactions on Biomedical Engineering, vol. 64, no. 6, pp. 1400–1411, Jun. 2017, doi: 10.1109/TBME.2016.2607020.
-10. H. M. Lynn, S. B. Pan, and P. Kim, "A Deep Bidirectional GRU Network Model for Biometric Electrocardiogram Classification Based on Recurrent Neural Networks," IEEE Access, vol. 7, pp. 145395–145405, 2019, doi: 10.1109/ACCESS.2019.2939947.
-11. N. Ibtehaz, M. E. H. Chowdhury, A. Khandakar, S. Kiranyaz, M. S. Rahman, A. Tahir, Y. Qiblawey, and T. Rahman, "EDITH: ECG Biometrics Aided by Deep Learning for Reliable Individual Authentication," IEEE Transactions on Emerging Topics in Computational Intelligence, vol. 6, no. 4, pp. 928–940, Aug. 2022, doi: 10.1109/TETCI.2021.3131374.
-12. A. J. Bidgoly, H. J. Bidgoly, and Z. Arezoumand, "A Survey on Methods and Challenges in EEG Based Authentication," Computers & Security, vol. 93, p. 101788, Jun. 2020, doi: 10.1016/j.cose.2020.101788.
-13. H. B. Hwang, J. Lee, H. Kwon, B. Chung, J. Lee, and I. Y. Kim, "Preliminary Study of Novel Bio-Crypto Key Generation Using Clustering-Based Binarization of ECG Features," Sensors, vol. 24, no. 5, p. 1556, Feb. 2024, doi: 10.3390/s24051556.
-14. A. Rahman, M. E. H. Chowdhury, A. Khandakar, S. Kiranyaz, K. H. Shahriar Zaman, M. B. I. Reaz, M. T. Islam, M. Ezeddin, and M. A. Kadir, "Multimodal EEG and Keystroke Dynamics Based Biometric System Using Machine Learning Algorithms," IEEE Access, vol. 9, pp. 94625–94643, 2021, doi: 10.1109/ACCESS.2021.3092840.
-15. N. Poh and S. Bengio, "Can Chimeric Persons Be Used in Multimodal Biometric Authentication Experiments?," in Machine Learning for Multimodal Interaction (MLMI 2005), LNCS 3869, pp. 87–100, Springer, 2006, doi: 10.1007/11677482_8.
+1. T. S. Lugovaya, *Biometric human identification based on electrocardiogram*, MSc thesis, ETU "LETI", 2005. ECG-ID Database, PhysioNet, doi:10.13026/C2J01F.
+2. G. Schalk et al., "BCI2000: A General-Purpose Brain-Computer Interface (BCI) System," *IEEE TBME* 51(6), 2004. EEG Motor Movement/Imagery Database, PhysioNet, doi:10.13026/C28G6P.
+3. I. Zyma et al., "Electroencephalograms during Mental Arithmetic Task Performance," *Data* 4(1):14, 2019. EEG During Mental Arithmetic Tasks, PhysioNet, doi:10.13026/C2JQ1P.
+4. Y. Ichimaru and G. B. Moody, "Development of the polysomnographic database on CD-ROM," *Psychiatry and Clinical Neurosciences* 53(2), 1999. MIT-BIH Polysomnographic Database, PhysioNet.
+5. A. L. Goldberger et al., "PhysioBank, PhysioToolkit, and PhysioNet," *Circulation* 101(23), 2000.
+6. T. Donoghue et al., "Parameterizing neural power spectra into periodic and aperiodic components," *Nature Neuroscience* 23, 2020.
+7. J. Pan and W. J. Tompkins, "A Real-Time QRS Detection Algorithm," *IEEE TBME* 32(3), 1985.
+8. N. Poh and S. Bengio, "Can Chimeric Persons Be Used in Multimodal Biometric Authentication Experiments?," MLMI 2005, LNCS 3869, 2006.
+9. C. Nadeau and Y. Bengio, "Inference for the Generalization Error," *Machine Learning* 52, 2003.
+10. P. Melzi et al., "ECG Biometric Recognition: Review, System Proposal, and Benchmark Evaluation," *IEEE Access*, 2023 ([arXiv:2204.03992](https://www.arxiv.org/abs/2204.03992)).
+11. S. Barra et al., ECG + EEG fusion for biometric recognition, ICIAP 2015 workshops, Springer LNCS, doi:10.1007/978-3-319-23222-5_5.
+12. S. Eberz et al., "Broken Hearted: How To Attack ECG Biometrics," NDSS 2017.
+13. N. Brümmer and J. du Preez, "Application-independent evaluation of speaker detection," *Computer Speech & Language* 20, 2006.
+14. Y. Dodis, L. Reyzin, A. Smith, "Fuzzy Extractors," EUROCRYPT 2004; A. Juels, M. Wattenberg, "A Fuzzy Commitment Scheme," ACM CCS 1999.
+15. M. Dworkin, NIST SP 800-38D (GCM), 2007; RFC 5869 (HKDF); ISO/IEC 19795 (performance testing), 30107 (presentation attack detection), 24745 (biometric information protection).
 
----
+## Authors and history
 
-## Citation
+Final-year project (*Project Work – 2*, 24AM7PWPW2), B.E. Artificial Intelligence and Machine Learning,
+**B.M.S. College of Engineering**, Bengaluru. **C M Chiranthan Gowda** (lead), Anand Naik H, Amogh G,
+Om Arya B S. Guide: Prof. Spoorthi G S.
 
-If you use this work or build upon it, please cite:
-
-```bibtex
-@misc{chiranthan2025ecgeeg,
-  title        = {ECG and EEG Based Biometric Authentication with Lock/Unlock Using Machine Learning},
-  author       = {C M Chiranthan Gowda and Anand Naik H and Amogh G and Om Arya B S},
-  year         = {2025},
-  institution  = {B.M.S. College of Engineering, Bengaluru},
-  howpublished = {\url{https://github.com/Chiranthan7/ECG-and-EEG-based-Biometric-Encryption-using-Machine-Learning}},
-  note         = {Project Work, B.E. in Artificial Intelligence and Machine Learning, Semester 6 \& 7}
-}
-```
-
----
+Versions 2.0 and 2.1 are research and engineering upgrades of the original project. The original
+notebook and its results are preserved in [`legacy/v1/`](legacy/v1/); every change is listed in
+[CHANGELOG.md](CHANGELOG.md).
 
 ## License
 
-The code is released under the [MIT License](LICENSE). The ECG recordings correspond to the PhysioNet ECG-ID database, which is distributed under the Open Data Commons Attribution License v1.0; attribute it as in reference 4 when reusing them. The synthetic EEG features are for academic demonstration only.
+Code: MIT ([LICENSE](LICENSE)). PhysioNet data (ECG-ID, eegmmidb, EEGMAT, MIT-BIH PSG): Open Data Commons
+Attribution 1.0 (attribute as above).

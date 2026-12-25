@@ -1,0 +1,200 @@
+{
+  "version": "2.1.0",
+  "created": "2026-12-24T23:09:44+00:00",
+  "feature_set": "waveform",
+  "background_persons": [
+    "Person_16",
+    "Person_18",
+    "Person_17",
+    "Person_70",
+    "Person_19",
+    "Person_27",
+    "Person_56",
+    "Person_69",
+    "Person_48",
+    "Person_36",
+    "Person_84",
+    "Person_06",
+    "Person_40",
+    "Person_22",
+    "Person_26",
+    "Person_59",
+    "Person_02",
+    "Person_50",
+    "Person_10",
+    "Person_54",
+    "Person_37",
+    "Person_28",
+    "Person_12",
+    "Person_72",
+    "Person_20",
+    "Person_77",
+    "Person_38",
+    "Person_35",
+    "Person_45",
+    "Person_42",
+    "Person_79",
+    "Person_55",
+    "Person_76",
+    "Person_47",
+    "Person_63",
+    "Person_49",
+    "Person_80",
+    "Person_03",
+    "Person_31",
+    "Person_88",
+    "Person_66",
+    "Person_51",
+    "Person_32",
+    "Person_25",
+    "Person_11"
+  ],
+  "calibration_persons": [
+    "Person_58",
+    "Person_23",
+    "Person_39",
+    "Person_46",
+    "Person_14",
+    "Person_90",
+    "Person_52",
+    "Person_78",
+    "Person_13",
+    "Person_61",
+    "Person_07",
+    "Person_71",
+    "Person_65",
+    "Person_67",
+    "Person_83",
+    "Person_24",
+    "Person_82",
+    "Person_60",
+    "Person_29",
+    "Person_85",
+    "Person_57",
+    "Person_64",
+    "Person_21",
+    "Person_43",
+    "Person_30",
+    "Person_75",
+    "Person_08",
+    "Person_68",
+    "Person_44",
+    "Person_34",
+    "Person_62",
+    "Person_41",
+    "Person_53",
+    "Person_81",
+    "Person_73",
+    "Person_89",
+    "Person_86",
+    "Person_87"
+  ],
+  "demo_persons": [
+    "Person_01",
+    "Person_04",
+    "Person_05",
+    "Person_09",
+    "Person_15"
+  ],
+  "demo_outsider": "Person_33",
+  "eeg_scenario": "C",
+  "eeg_seed": 0,
+  "ecg_verifier": "lda",
+  "eeg_verifier": "lda",
+  "thresholds_llr": {
+    "ecg": {
+      "eer": -0.006027921313083263,
+      "far1": 1.576104256680427
+    },
+    "eeg": {
+      "eer": 0.055737085764167374,
+      "far1": 2.3029646809233055
+    }
+  },
+  "fused_thresholds_llr": {
+    "sum": {
+      "eer": 0.21393913153201574,
+      "far1": 1.2167146371663309
+    },
+    "weighted": {
+      "eer": 0.2952265460908911,
+      "far1": 1.199033591765533
+    },
+    "quality": {
+      "eer": 0.24828436845367852,
+      "far1": 1.0436468586245766
+    },
+    "adaptive": {
+      "eer": 0.571601886777699,
+      "far1": 2.0554655591314424
+    }
+  },
+  "fusion_weights": {
+    "ecg": 0.8823923006811544,
+    "eeg": 1.1176076993188455
+  },
+  "profiles": {
+    "standard": {
+      "ecg_scoring": "mean",
+      "thresholds_llr": {
+        "ecg": {
+          "eer": -0.006027921313083263,
+          "far1": 1.576104256680427
+        },
+        "eeg": {
+          "eer": 0.055737085764167374,
+          "far1": 2.3029646809233055
+        }
+      },
+      "fused_thresholds_llr": {
+        "sum": {
+          "eer": 0.21393913153201574,
+          "far1": 1.2167146371663309
+        },
+        "weighted": {
+          "eer": 0.2952265460908911,
+          "far1": 1.199033591765533
+        },
+        "quality": {
+          "eer": 0.24828436845367852,
+          "far1": 1.0436468586245766
+        },
+        "adaptive": {
+          "eer": 0.571601886777699,
+          "far1": 2.0554655591314424
+        }
+      }
+    },
+    "hardened": {
+      "ecg_scoring": "min",
+      "thresholds_llr": {
+        "ecg": {
+          "eer": 0.32830980803458587,
+          "far1": 2.541516788427833
+        },
+        "eeg": {
+          "eer": 0.055737085764167374,
+          "far1": 2.3029646809233055
+        }
+      },
+      "fused_thresholds_llr": {
+        "sum": {
+          "eer": 0.5030876583071509,
+          "far1": 2.2999169477503143
+        },
+        "weighted": {
+          "eer": 0.2777609004301259,
+          "far1": 2.1951307360154018
+        },
+        "quality": {
+          "eer": 0.4565660897647104,
+          "far1": 2.0353565179099795
+        },
+        "adaptive": {
+          "eer": 0.37537399706485575,
+          "far1": 2.863028594659761
+        }
+      }
+    }
+  }
+}
