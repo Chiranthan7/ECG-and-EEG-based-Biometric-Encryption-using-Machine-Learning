@@ -31,8 +31,8 @@ dependencies = [
 ]
 
 [project.urls]
-Repository = "https://github.com/Chiranthan7/ECG-and-EEG-based-Biometric-Encryption-using-Machine-Learning"
-Documentation = "https://github.com/Chiranthan7/ECG-and-EEG-based-Biometric-Encryption-using-Machine-Learning/tree/main/docs"
+Repository = "https://github.com/Chiranthan7/ECG-EEG-Multimodal-Biometric-Authentication-Using-Machine-Learning"
+Documentation = "https://github.com/Chiranthan7/ECG-EEG-Multimodal-Biometric-Authentication-Using-Machine-Learning/tree/main/docs"
 
 [project.optional-dependencies]
 app = ["gradio>=4.44"]
