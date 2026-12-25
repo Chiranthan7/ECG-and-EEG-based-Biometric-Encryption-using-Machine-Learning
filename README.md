@@ -5,7 +5,7 @@ A machine-learning research prototype with real ECG data, a calibrated synthetic
 checks, open-set verifiers (shrinkage LDA, kNN, Random Forest baseline), calibrated multimodal fusion, security testing
 and a local demo application.
 
-[![tests](https://github.com/Chiranthan7/ECG-and-EEG-based-Biometric-Encryption-using-Machine-Learning/actions/workflows/tests.yml/badge.svg)](https://github.com/Chiranthan7/ECG-and-EEG-based-Biometric-Encryption-using-Machine-Learning/actions/workflows/tests.yml)
+[![tests](https://github.com/Chiranthan7/ECG-EEG-Multimodal-Biometric-Authentication-Using-Machine-Learning/actions/workflows/tests.yml/badge.svg)](https://github.com/Chiranthan7/ECG-EEG-Multimodal-Biometric-Authentication-Using-Machine-Learning/actions/workflows/tests.yml)
 ![Python](https://img.shields.io/badge/python-3.12%20%7C%203.13-blue)
 ![License](https://img.shields.io/badge/license-MIT-green)
 ![Status](https://img.shields.io/badge/status-research%20prototype-lightgrey)
@@ -306,11 +306,11 @@ data, synthetic EEG). The noisy recording was made by adding noise to a demo fil
 Python 3.12 or 3.13. The exact environment used for all results:
 
 ```bash
-git clone https://github.com/Chiranthan7/ECG-and-EEG-based-Biometric-Encryption-using-Machine-Learning.git
+git clone https://github.com/Chiranthan7/ECG-EEG-Multimodal-Biometric-Authentication-Using-Machine-Learning.git
 ```
 
 ```bash
-cd ECG-and-EEG-based-Biometric-Encryption-using-Machine-Learning
+cd ECG-EEG-Multimodal-Biometric-Authentication-Using-Machine-Learning
 ```
 
 ```bash
