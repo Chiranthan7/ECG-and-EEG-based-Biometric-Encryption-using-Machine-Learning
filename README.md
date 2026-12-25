@@ -1,8 +1,9 @@
-# ECG + EEG Multimodal Biometric Authentication
+# ECG + EEG Multimodal Biometric Authentication Using Machine Learning
 
 **When does combining heart (ECG) and brain (EEG) signals improve biometric verification, and when does it not?**
-A research prototype with real ECG data, a calibrated synthetic EEG generator, real paired ECG + EEG checks,
-open-set evaluation, multimodal fusion, security testing and a local demo application.
+A machine-learning research prototype with real ECG data, a calibrated synthetic EEG generator, real paired ECG + EEG
+checks, open-set verifiers (shrinkage LDA, kNN, Random Forest baseline), calibrated multimodal fusion, security testing
+and a local demo application.
 
 [![tests](https://github.com/Chiranthan7/ECG-and-EEG-based-Biometric-Encryption-using-Machine-Learning/actions/workflows/tests.yml/badge.svg)](https://github.com/Chiranthan7/ECG-and-EEG-based-Biometric-Encryption-using-Machine-Learning/actions/workflows/tests.yml)
 ![Python](https://img.shields.io/badge/python-3.12%20%7C%203.13-blue)
