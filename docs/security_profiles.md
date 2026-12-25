@@ -79,7 +79,7 @@ replace the default. The app offers two profiles, **fixed by the operator at sta
 The `mean` rule remains available everywhere for research comparison (`make_verifier(..., attempt_scoring=…)`,
 `run_ecg(..., scoring=…)`).
 
-![Hardened profile in the app](screenshots/6_hardened_profile.png)
+![Hardened profile in the app: decision without numeric evidence](screenshots/verify_fusion_hardened.png)
 
 ## What the hardened profile does not do
 

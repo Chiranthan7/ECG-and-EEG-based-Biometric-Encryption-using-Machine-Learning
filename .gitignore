@@ -14,3 +14,14 @@ experiments/runs/
 *.egg-info/
 .pytest_cache/
 .ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# local environments, secrets and logs
+.venv/
+venv/
+.env
+*.key
+*.log
+*.tmp

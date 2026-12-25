@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased: repository presentation (branch `portfolio-polish`)
+
+No code, result or experiment changed. Presentation and documentation only:
+* README rewritten as a 25-section landing page; every number re-checked against `experiments/results/*.json`.
+* `docs/architecture.md`: seven Mermaid diagrams drawn from the source code (system, ECG pipeline, EEG generator,
+  EEG pipeline, fusion, enrollment / verification workflow, security).
+* `docs/README.md` (documentation index) and `docs/limitations.md` (limitations and future research in one place).
+* New static screenshots of the real app (ECG-only, EEG-only, fusion under both security profiles, outsider rejected,
+  signal-quality warning, duplicate rejected, enrollment, about); the old screenshots and the animated GIF were removed.
+* `data/README.md` lists all five data folders; `.gitignore` covers virtual environments, key files and logs;
+  LICENSE reformatted so GitHub recognises MIT (same licence and holders); project URLs and keywords in `pyproject.toml`.
+
 ## 2.1.0: Stage 2 - verification, corrected statistics, real paired data, security fixes
 
 Stage 2 started with an independent re-verification of 2.0.0. It found and corrected methodological

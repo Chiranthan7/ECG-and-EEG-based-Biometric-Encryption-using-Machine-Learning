@@ -5,7 +5,8 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "ecgauth"
 version = "2.1.0"
-description = "Research prototype: multimodal ECG + EEG biometric verification (real ECG, synthetic EEG) with open-set evaluation, fusion, robustness and security analysis."
+description = "Research prototype: multimodal ECG + EEG biometric verification (real ECG, calibrated synthetic EEG, real paired checks) with open-set evaluation, fusion, robustness and security analysis."
+keywords = ["biometrics", "ecg", "eeg", "multimodal-fusion", "signal-processing", "synthetic-data", "open-set-recognition"]
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
@@ -28,6 +29,10 @@ dependencies = [
   "PyYAML>=6.0",
   "joblib>=1.3",
 ]
+
+[project.urls]
+Repository = "https://github.com/Chiranthan7/ECG-and-EEG-based-Biometric-Encryption-using-Machine-Learning"
+Documentation = "https://github.com/Chiranthan7/ECG-and-EEG-based-Biometric-Encryption-using-Machine-Learning/tree/main/docs"
 
 [project.optional-dependencies]
 app = ["gradio>=4.44"]
